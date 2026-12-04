@@ -294,13 +294,9 @@ Or set expensive hours to 0 \
 
 ![alt text](images/image-1.png)
 
-### Added Modbus " still alive " and scheduled auto reset/reboot function:
+### Modbus " still alive " and scheduled auto reset/reboot function:
 
 ![alt text](images/image-2.png)
-
-
-
-### Modbus Leds:
 
 Red: communication error\
 Green: communication ok\
@@ -308,7 +304,7 @@ Pink: communication ok, data not changed\
 Light green: communication ok, data has changed
 
 
-### Added status Leds:
+### Status Leds:
 ![alt text](images/image-4.png)
 
 Red: Disabled\
@@ -343,10 +339,10 @@ Check the cell voltages
 ## **Status Card:** (with dynamic colors)
 
 
-<img width="300" alt="image" src="https://github.com/user-attachments/assets/e316c4c6-5851-4360-9b96-70b675f78b0e" />
- , 
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/e316c4c6-5851-4360-9b96-70b675f78b0e" />
 
-https://github.com/user-attachments/assets/51299b3e-fe4d-4482-97e6-51bf440a853d
+
+
 
 
 
@@ -360,16 +356,16 @@ https://github.com/user-attachments/assets/51299b3e-fe4d-4482-97e6-51bf440a853d
 **Tip**: if you don't want to loose graph data,
 enable following part in node-red settings.js
 
-<img width="275" height="107" alt="image" src="https://github.com/user-attachments/assets/2a50336b-ec50-4bb3-9a95-b17cda1407bf" />
+<img width="225" height="107" alt="image" src="https://github.com/user-attachments/assets/2a50336b-ec50-4bb3-9a95-b17cda1407bf" />
 
 
 ## **Price/Engine Card:** 
 
-<img width="320" alt="image" src="https://github.com/user-attachments/assets/dc6e00eb-9c51-49b9-9727-b15a85382606" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/dc6e00eb-9c51-49b9-9727-b15a85382606" />
 
 
 
-<img width="280" alt="image" src="https://github.com/user-attachments/assets/c9d2df09-abc1-4de4-8c0e-5a081837fa78" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/c9d2df09-abc1-4de4-8c0e-5a081837fa78" />
 
 
 
@@ -379,30 +375,35 @@ enable following part in node-red settings.js
 
 ## **Battery Cards:**
 <img width="225" alt="image" src="https://github.com/user-attachments/assets/f48cb3c0-df59-46f5-a322-31cf3709ad59" />
-     <img width="225" alt="image" src="https://github.com/user-attachments/assets/7ba3f548-357e-4581-b8d3-736e9c2a4ca8" />
-  <img width="225" alt="image" src="https://github.com/user-attachments/assets/328fe37b-f471-4420-b6db-ff30759fbfe9" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/7ba3f548-357e-4581-b8d3-736e9c2a4ca8" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/328fe37b-f471-4420-b6db-ff30759fbfe9" />
 
 ## **Energy Flow Card:**
 
 <img width="225" alt="Screenshot_20261118_160444_Firefox" src="https://github.com/user-attachments/assets/24aa01a3-f796-4ad3-b61f-3c04c4afc2b7" />
 
-
-
-
-
 <img width="225" alt="Screenshot_20261118_142208_Firefox" src="https://github.com/user-attachments/assets/dd3476fc-1183-4843-b5c1-8e30004dec59" />
 
 Animated heating/cooling circles (red/blue).
+
 <img width="75" alt="copyImage" src="https://github.com/user-attachments/assets/e694a89d-6873-488a-9f4e-a94a5941e37f" />
 
 Easy to adapt with your input via global.get values;
-<img width="500"  alt="image" src="https://github.com/user-attachments/assets/c6a11ecc-cfa0-4ffc-b806-72c385b340cd" />
+\
+<img width="300"  alt="image" src="https://github.com/user-attachments/assets/c6a11ecc-cfa0-4ffc-b806-72c385b340cd" />
 
-<img width="500"  alt="image" src="https://github.com/user-attachments/assets/6776f3d1-f6e2-4614-bd7a-c48da8a02a6b" />
+<img width="300"  alt="image" src="https://github.com/user-attachments/assets/6776f3d1-f6e2-4614-bd7a-c48da8a02a6b" />
 
-## **Strategy Card:**
+## **Strategy Decision Card:**
 
-<img width="225"  alt="Screenshot_20261125_145541_Firefox" src="https://github.com/user-attachments/assets/36f90fb2-fe39-4612-bd04-3ba94b1b6e6b" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/c379d0fb-ce92-4ce4-8a25-52835bc78c63" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/03c9472e-a4fd-4ffe-a13c-54bbfde3d6f4" />
+
+<img width="125"  alt="image" src="https://github.com/user-attachments/assets/60cee93e-6e25-4ee8-9b97-9d39b9d55a55" />
+<img width="125"  alt="image" src="https://github.com/user-attachments/assets/26e1a176-f9db-4ad8-84c0-d9147fa3a982" />
+
+
+
 
 
 
