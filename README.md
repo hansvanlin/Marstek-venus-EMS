@@ -397,7 +397,7 @@ Easy to adapt with your input via global.get values;
 ## **Strategy Decision Card:**
 
 <img width="225"  alt="image" src="https://github.com/user-attachments/assets/c379d0fb-ce92-4ce4-8a25-52835bc78c63" />
-<img width="225"  alt="image" src="https://github.com/user-attachments/assets/03c9472e-a4fd-4ffe-a13c-54bbfde3d6f4" />
+<img width="125"  alt="image" src="https://github.com/user-attachments/assets/03c9472e-a4fd-4ffe-a13c-54bbfde3d6f4" />
 
 <img width="125"  alt="image" src="https://github.com/user-attachments/assets/60cee93e-6e25-4ee8-9b97-9d39b9d55a55" />
 <img width="125"  alt="image" src="https://github.com/user-attachments/assets/26e1a176-f9db-4ad8-84c0-d9147fa3a982" />
