@@ -84,20 +84,10 @@ All without digging deep into marstek app to toggle the options.
 Due to a discharge-related firmware issue, version 0.1.7 introduced a new control method based on the internal Marstek schedule registers (43100–43104). This method has proven to be more reliable across firmware versions and is now the recommended control approach. These registers are written in one smart command thru the "Marstek Mode controller" node.
 \
 Marstek simple fast schedule write sequence:
-<img width="1319" height="203" alt="image" src="https://github.com/user-attachments/assets/d1f9779c-742d-4a94-9180-ab7d28449826" />
+<img width="1000"  alt="image" src="https://github.com/user-attachments/assets/d1f9779c-742d-4a94-9180-ab7d28449826" />
 \
 \
 Dis/Charge Power setting can be set in the UI. The power can be set from 100W to 1500W in case it doesn't discharge try 1400W to avoid the fw bug.
-
-
-> [!IMPORTANT]
-> **Legacy Workaround — Discharge Issue (not required since v0.1.7)**
-> On older versions, discharging at 1500 W via Modbus may fail to start.
-> Workaround: Open the official Marstek app and create a 24-hour discharge schedule set to 1500 W. Leave this schedule disabled (do not activate it).
-> This keeps the necessary registers available, allowing Node-RED to control the battery correctly.
-> Alternatively, try setting the discharge power to 1400 W.
-> The Battery Tooling flow also supports writing to the maximum discharge power register. This can be automated by enabling the corresponding Inject node.
-
 
 ## Related Projects
 
@@ -275,24 +265,26 @@ Notes:
 
 ### **Modbus configuration**
 Set IP adress and port number. (double click on the node).\
-<img width="270"  alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" />
+<img width="200"  alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" />
 
 
 
 ### **Price Based Mode ON** :
 Charge or buy during cheap hours and sell for eg 1hour at expensive hour (Configurable in Engine tab):
-<img width="500" alt="image" src="https://github.com/user-attachments/assets/8438cebe-8c2a-42a3-9ae2-58ddfa2bed98" /> <img width="400" alt="image" src="https://github.com/user-attachments/assets/09b56729-5bfa-4875-b76b-3709686c7288" />
+
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/8438cebe-8c2a-42a3-9ae2-58ddfa2bed98" /> <img width="225" alt="image" src="https://github.com/user-attachments/assets/09b56729-5bfa-4875-b76b-3709686c7288" />
 
 
 
 ### **Do Not Sell switched ON:**
+
 Or set expensive hours to 0 \
-<img width="500"  alt="image" src="https://github.com/user-attachments/assets/b956c568-814f-4769-87fa-51bb5d43dc5c" /> <img width="300"  alt="image" src="https://github.com/user-attachments/assets/fe6dd72f-e80d-48f6-aee0-56dcb3ee83e9" /> 
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/b956c568-814f-4769-87fa-51bb5d43dc5c" /> <img width="225"  alt="image" src="https://github.com/user-attachments/assets/fe6dd72f-e80d-48f6-aee0-56dcb3ee83e9" /> 
 
 
 ### **Dynamic price control**
 
-<img width="300" alt="image" src="https://github.com/user-attachments/assets/8d653d82-5613-4f3e-9d9b-b908ac99bd89" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/8d653d82-5613-4f3e-9d9b-b908ac99bd89" />
 
 
 
@@ -341,13 +333,15 @@ Check the cell voltages
 
 ## **Dashboard 2.0 support:**
 
-<img width="300"  alt="image" src="https://github.com/user-attachments/assets/1316f3b5-6cbe-48eb-b4c4-6d7386f5f60e" />
 
-<img width="289"  alt="image" src="https://github.com/user-attachments/assets/a61eb0ef-cd55-45fa-a9b2-711cf6146e87" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/1316f3b5-6cbe-48eb-b4c4-6d7386f5f60e" />
+
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/a61eb0ef-cd55-45fa-a9b2-711cf6146e87" />
 
 
 
 ## **Status Card:** (with dynamic colors)
+
 
 <img width="300" alt="image" src="https://github.com/user-attachments/assets/e316c4c6-5851-4360-9b96-70b675f78b0e" />
  , 
@@ -368,7 +362,9 @@ enable following part in node-red settings.js
 
 <img width="275" height="107" alt="image" src="https://github.com/user-attachments/assets/2a50336b-ec50-4bb3-9a95-b17cda1407bf" />
 
+
 ## **Price/Engine Card:** 
+
 <img width="320" alt="image" src="https://github.com/user-attachments/assets/dc6e00eb-9c51-49b9-9727-b15a85382606" />
 
 
@@ -382,19 +378,19 @@ enable following part in node-red settings.js
 
 
 ## **Battery Cards:**
-<img width="270" alt="image" src="https://github.com/user-attachments/assets/f48cb3c0-df59-46f5-a322-31cf3709ad59" />
-     <img width="270" alt="image" src="https://github.com/user-attachments/assets/7ba3f548-357e-4581-b8d3-736e9c2a4ca8" />
-  <img width="270" alt="image" src="https://github.com/user-attachments/assets/328fe37b-f471-4420-b6db-ff30759fbfe9" />
+<img width="225" alt="image" src="https://github.com/user-attachments/assets/f48cb3c0-df59-46f5-a322-31cf3709ad59" />
+     <img width="225" alt="image" src="https://github.com/user-attachments/assets/7ba3f548-357e-4581-b8d3-736e9c2a4ca8" />
+  <img width="225" alt="image" src="https://github.com/user-attachments/assets/328fe37b-f471-4420-b6db-ff30759fbfe9" />
 
 ## **Energy Flow Card:**
 
-<img width="270" alt="Screenshot_20261118_160444_Firefox" src="https://github.com/user-attachments/assets/24aa01a3-f796-4ad3-b61f-3c04c4afc2b7" />
+<img width="225" alt="Screenshot_20261118_160444_Firefox" src="https://github.com/user-attachments/assets/24aa01a3-f796-4ad3-b61f-3c04c4afc2b7" />
 
 
 
 
 
-<img width="270" alt="Screenshot_20261118_142208_Firefox" src="https://github.com/user-attachments/assets/dd3476fc-1183-4843-b5c1-8e30004dec59" />
+<img width="225" alt="Screenshot_20261118_142208_Firefox" src="https://github.com/user-attachments/assets/dd3476fc-1183-4843-b5c1-8e30004dec59" />
 
 Animated heating/cooling circles (red/blue).
 <img width="75" alt="copyImage" src="https://github.com/user-attachments/assets/e694a89d-6873-488a-9f4e-a94a5941e37f" />
@@ -406,13 +402,13 @@ Easy to adapt with your input via global.get values;
 
 ## **Strategy Card:**
 
-<img width="500"  alt="Screenshot_20261125_145541_Firefox" src="https://github.com/user-attachments/assets/36f90fb2-fe39-4612-bd04-3ba94b1b6e6b" />
+<img width="225"  alt="Screenshot_20261125_145541_Firefox" src="https://github.com/user-attachments/assets/36f90fb2-fe39-4612-bd04-3ba94b1b6e6b" />
 
 
 
 ## **3f Monitor Card:**
 
-<img width="500"  alt="Screenshot_20261128_105944_Firefox" src="https://github.com/user-attachments/assets/15f7e4ae-d4a8-4b2d-9a95-559608735904" />
+<img width="225"  alt="Screenshot_20261128_105944_Firefox" src="https://github.com/user-attachments/assets/15f7e4ae-d4a8-4b2d-9a95-559608735904" />
 
 
 
