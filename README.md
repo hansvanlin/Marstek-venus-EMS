@@ -361,11 +361,9 @@ enable following part in node-red settings.js
 
 ## **Price/Engine Card:** 
 
-<img width="225" alt="image" src="https://github.com/user-attachments/assets/dc6e00eb-9c51-49b9-9727-b15a85382606" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/a08d4c1e-a470-4d17-9e44-256874c57fe2" />
 
 
-
-<img width="225" alt="image" src="https://github.com/user-attachments/assets/c9d2df09-abc1-4de4-8c0e-5a081837fa78" />
 
 
 
