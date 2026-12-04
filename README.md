@@ -60,7 +60,11 @@ From version 0.1.7 onwards, schedule control is the recommended and default cont
 Node-red script with UI to control the Marstek venus.
 All without digging deep into marstek app to toggle the options.
 
-<img width="500" alt="Screenshot_20261120_132444_Firefox" src="https://github.com/user-attachments/assets/2507ef30-6cc0-49e2-8735-4563f99711d9" />  <img width="500" alt="Screenshot_20261120_132522_Firefox" src="https://github.com/user-attachments/assets/7747a297-4067-41bb-8f67-a142172d9869" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/d6dbce19-609d-4aea-b493-fee2af3b8084" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/ba6cc6dd-9757-42a4-ab0d-ceb183892a47" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/aab359a2-e42f-4c95-8b51-f4ef0c7f0010" />
+
+
 
 
 
