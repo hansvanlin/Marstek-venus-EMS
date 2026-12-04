@@ -401,6 +401,7 @@ Easy to adapt with your input via global.get values;
 <img width="125"  alt="image" src="https://github.com/user-attachments/assets/60cee93e-6e25-4ee8-9b97-9d39b9d55a55" />
 <img width="125"  alt="image" src="https://github.com/user-attachments/assets/26e1a176-f9db-4ad8-84c0-d9147fa3a982" />
 
+<img width="125"  alt="Screenshot_20261204_164653_Gallery" src="https://github.com/user-attachments/assets/e4ebfde8-9d02-402d-9f7b-a7e1c8748eba" />
 
 
 
