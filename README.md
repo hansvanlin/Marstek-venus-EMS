@@ -363,6 +363,7 @@ enable following part in node-red settings.js
 
 <img width="225"  alt="image" src="https://github.com/user-attachments/assets/a08d4c1e-a470-4d17-9e44-256874c57fe2" />
 
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/de1ee3be-3f5d-461a-ac89-60a0438a09ae" />
 
 
 
