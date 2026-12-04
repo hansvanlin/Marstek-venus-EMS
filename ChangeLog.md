@@ -1,4 +1,4 @@
-## **2.1 Release version**
+## **2.2 Release version**
 
 
 🔧 Features:
@@ -17,13 +17,25 @@
 * Node-RED Dashboard UI and Dashboard 2.0 support
 * New Dashboard 2.0 Status **Cards**
 * 15min time interval price control
-* Add example of Venus 3.0
+* Example control of Venus 3.0 (battery 3)
 * Price engine configurable even settings like charge only on cheap hours (expensive 0 hours or via switch)
-* Implemented self strategy; Charge from grid or PV (price based mode)
+* Strategy Decision Card: Shows the various modes eg Charge from grid or Charge PV or hold (price based mode)
+* Energy Flow Card 
 
 
 
 ## **Improvements**
+* Added some logging (needs the flogger node)
+* New energy flow card & dynamic fireplace mode
+* Animated circles heating. Sunset data and outside temperature.
+* Improved logging.
+* Added 3f monitor Card
+* Added strategy Card and updates
+* Added PV marge to the UI , Engine update (Strategy decision), tool-tip price graphs, restart self when target has changed
+
+## **2.1 Release version**
+
+
 * New self strategy; Charge from grid or PV (price based mode)
 * Engine update
 * bug fixes
