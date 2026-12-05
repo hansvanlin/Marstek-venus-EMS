@@ -5,7 +5,7 @@
 
 # Marstek Venus EMS
 
-Node-RED dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. It's possible to use it together or integrate it with Domoticz or Home assistant.
+Node-RED dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. It's possible to use it together or integrate it with Domoticz or Home assistant or other.
 
 <table>
   <tr>
