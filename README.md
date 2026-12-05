@@ -413,7 +413,7 @@ Easy to adapt with your input via global.get values;
 
 ## **Video Impression:**
 
-
+https://youtube.com/shorts/qo0fpg7o8FQ?is=J0DxofDEw7IdS8gs
 
 
 Using this EMS?
