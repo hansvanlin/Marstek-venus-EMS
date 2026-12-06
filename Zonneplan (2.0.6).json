@@ -1,0 +1,3553 @@
+[
+    {
+        "id": "89e4ba08d7637485",
+        "type": "subflow",
+        "name": "Hours/Price (3)",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 325,
+                "y": 345,
+                "wires": [
+                    {
+                        "id": "ead4672de11fe6dc"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 890,
+                "y": 345,
+                "wires": [
+                    {
+                        "id": "ead4672de11fe6dc",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "cheapBlocks",
+                "type": "num",
+                "value": "16",
+                "ui": {
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "num"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "expensiveBlocks",
+                "type": "num",
+                "value": "4",
+                "ui": {
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "num"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "priceDifference",
+                "type": "num",
+                "value": "12",
+                "ui": {
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "num"
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#3ce660",
+        "icon": "node-red/timer.svg"
+    },
+    {
+        "id": "ab944ebb1e3d4555",
+        "type": "function",
+        "z": "89e4ba08d7637485",
+        "name": "Build cheap/expensive hour(15min-time) lists V4.2",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\n\n// Controleer op minimale data\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({ fill: 'red', shape: 'ring', text: 'geen volledige kwartierdata (96 slots)' });\n    return null;\n}\n\n// OPLOSSING FOUT 2: Pak strikt de eerste 96 kwartieren (vandaag)\n// Mocht je data voor morgen willen berekenen, doe dat dan in een aparte flow.\nlet rawDataVandaag = raw.data.slice(0, 96);\n\n//env.get(\"cheapBlocks\");\n//env.get(\"expensiveBlocks\");\n//env.get(\"priceDifference\");\n\nconst cheapCount = env.get(\"cheapBlocks\");        // 16 kwartieren (4 uur laden)\nconst expensiveMaxCount = env.get(\"expensiveBlocks\");  //  max 16 kwartieren (4 uur ontladen)\nconst minSpread = env.get(\"priceDifference\") / 100;          // 8 cent boven cheap average\nnode.warn(\"minSpread = \" + minSpread);\nglobal.set(\"priceDifference\", minSpread);\n\nfunction indexToTime(idx) {\n    // Zorgt dat index altijd binnen de 0-95 range van 1 dag blijft voor de tijdweergave\n    const localIdx = idx % 96; \n    const mins = localIdx * 15;\n    const h = Math.floor(mins / 60).toString().padStart(2, '0');\n    const m = (mins % 60).toString().padStart(2, '0');\n    return `${h}:${m}`;\n}\n\nlet kwartieren = rawDataVandaag.map((item, index) => ({\n    index,\n    tijd: indexToTime(index),\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no valid prices' });\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1)\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\nlet cheapQuarterTexts = cheapQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet expensiveQuarterTexts = expensiveQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet cheapSlotTexts = cheapSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\nlet expensiveSlotTexts = expensiveSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\n\nglobal.set('ZonneplanCheapHours', cheapQuarters);\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanCheapSlotTexts', cheapSlotTexts);\nglobal.set('ZonneplanExpensiveHours', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanExpensiveSlotTexts', expensiveSlotTexts);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\nglobal.set('ZonneplanDuursteUur', duursteTijd);\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapQuarterTexts,\n    cheapSlots,\n    cheapSlotTexts,\n    expensiveQuarters,\n    expensiveQuarterTexts,\n    expensiveSlots,\n    expensiveSlotTexts,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteIndex,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text: 'cheap slots: ' + cheapSlots.length + ' | duurste ' + duursteTijd + ' €' + duurstePrijs.toFixed(3) + ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 515,
+        "y": 660,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ead4672de11fe6dc",
+        "type": "function",
+        "z": "89e4ba08d7637485",
+        "name": "Build cheap/expensive hour(15min-time) lists V4.3",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\n\n// Controleer op minimale data\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({ fill: 'red', shape: 'ring', text: 'geen volledige kwartierdata (96 slots)' });\n    return null;\n}\n\n// OPLOSSING FOUT 2: Pak strikt de eerste 96 kwartieren (vandaag)\n// Mocht je data voor morgen willen berekenen, doe dat dan in een aparte flow.\nlet rawDataVandaag = raw.data.slice(0, 96);\n\n//env.get(\"cheapBlocks\");\n//env.get(\"expensiveBlocks\");\n//env.get(\"priceDifference\");\n\nconst cheapCount = global.get(\"cheapBlocks\") || env.get(\"cheapBlocks\");        // 16 kwartieren (4 uur laden)\nconst expensiveMaxCount = global.get(\"expensiveBlocks\") || env.get(\"expensiveBlocks\");  //  max 16 kwartieren (4 uur ontladen)\nconst minSpread = (global.get(\"priceDifference\") || env.get(\"priceDifference\")) / 100  ;       // 8 cent boven cheap average\nnode.warn(\"minSpread = \" + minSpread);\n\nglobal.set(\"cheapBlocks\", cheapCount);\nglobal.set(\"expensiveBlocks\", expensiveMaxCount);\nglobal.set(\"priceDifference\", minSpread * 100);\n\n\n\nfunction indexToTime(idx) {\n    // Zorgt dat index altijd binnen de 0-95 range van 1 dag blijft voor de tijdweergave\n    const localIdx = idx % 96; \n    const mins = localIdx * 15;\n    const h = Math.floor(mins / 60).toString().padStart(2, '0');\n    const m = (mins % 60).toString().padStart(2, '0');\n    return `${h}:${m}`;\n}\n\nlet kwartieren = rawDataVandaag.map((item, index) => ({\n    index,\n    tijd: indexToTime(index),\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no valid prices' });\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1)\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\nlet cheapQuarterTexts = cheapQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet expensiveQuarterTexts = expensiveQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet cheapSlotTexts = cheapSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\nlet expensiveSlotTexts = expensiveSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\n\nglobal.set('ZonneplanCheapHours', cheapQuarters);\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanCheapSlotTexts', cheapSlotTexts);\nglobal.set('ZonneplanExpensiveHours', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanExpensiveSlotTexts', expensiveSlotTexts);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\nglobal.set('ZonneplanDuursteUur', duursteTijd);\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapQuarterTexts,\n    cheapSlots,\n    cheapSlotTexts,\n    expensiveQuarters,\n    expensiveQuarterTexts,\n    expensiveSlots,\n    expensiveSlotTexts,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteIndex,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text: 'cheap slots: ' + cheapSlots.length + ' | duurste ' + duursteTijd + ' €' + duurstePrijs.toFixed(3) + ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 605,
+        "y": 345,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3f235640b7cb44a9",
+        "type": "subflow",
+        "name": "0.xx",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 60,
+                "y": 75,
+                "wires": [
+                    {
+                        "id": "87ed2ab53564d859"
+                    },
+                    {
+                        "id": "57918fca3037144d"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 315,
+                "y": 75,
+                "wires": [
+                    {
+                        "id": "57918fca3037144d",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "87ed2ab53564d859",
+        "type": "function",
+        "z": "3f235640b7cb44a9",
+        "d": true,
+        "name": "0.xx",
+        "func": "msg.payload = msg.payload.toFixed(2);\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 185,
+        "y": 75,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "57918fca3037144d",
+        "type": "change",
+        "z": "3f235640b7cb44a9",
+        "name": "Convert to 0.xx",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "$number(msg.payload)\t\t",
+                "tot": "jsonata"
+            },
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "$round(msg.payload, 2)\t",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 210,
+        "y": 160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "0b340730f9019cb7",
+        "type": "tab",
+        "label": "ZonneplanNew",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "2eea48640d03a5a0",
+        "type": "group",
+        "z": "0b340730f9019cb7",
+        "name": "Get price data from enever (zonneplan or other)",
+        "style": {
+            "stroke": "#000000",
+            "fill": "#c8e7a7",
+            "label": true,
+            "color": "#000000"
+        },
+        "nodes": [
+            "a0c3348d7ab3cad2",
+            "283d5231f866a73e",
+            "d753bd9a5d59ce37",
+            "928513d9dd538eb9",
+            "8f91ad782f0ec313",
+            "553b848c17a00e15",
+            "4b740d9cf737339c",
+            "8082a8d3ba91cd57",
+            "41429cf48397ae8c",
+            "cd9bdd56260faab3",
+            "faec114a0cbf09be",
+            "311d10fe6552ba94",
+            "85fbf241efe504a2",
+            "1de64d12ce5e0b73",
+            "91ddbe8f9ff5ba77",
+            "ca1f6b017211735a",
+            "1254813d8bb9fce7",
+            "975cc5ef447b9533",
+            "ecd24309125618d1",
+            "48de021fbf37c076",
+            "fb31dd5278c99852",
+            "d8e75637a1488a73",
+            "d34e1a46342d1e5f",
+            "b7785627e099fcfc",
+            "6b70b68bfcdc6961",
+            "2753d775050b1303",
+            "8d90f861f43eabe3",
+            "dbc8b92cdda20ace"
+        ],
+        "x": 69,
+        "y": 169,
+        "w": 1442,
+        "h": 507
+    },
+    {
+        "id": "bcf3e7d763f01940",
+        "type": "group",
+        "z": "0b340730f9019cb7",
+        "name": "UI selection",
+        "style": {
+            "stroke": "#000000",
+            "fill": "#bfdbef",
+            "label": true,
+            "color": "#000000"
+        },
+        "nodes": [
+            "eae7194a1c089372",
+            "770b9c2f4931b207",
+            "b420f077f3601933",
+            "64053bbd41f42864",
+            "8af339bb5a35236f",
+            "d912666a7653145c",
+            "4497cabf240f26cc",
+            "d1fd2425dac9094f",
+            "d36bf1b368b2e3fb",
+            "e42f4392255a51c1",
+            "7d0cc456f8d74f12",
+            "b333322c6ef569e8",
+            "cc0d21a76d94c420",
+            "264b3ecece070eb7",
+            "40672817a6c65717",
+            "ca6ef4c76c3ab5bd",
+            "80e24aa8b656debe",
+            "673501192468e781",
+            "0b24393297bfa232",
+            "a4e744e8fcbdd150",
+            "a47c2ca99b39090d",
+            "9726a65e8bd74e28",
+            "f26e35c1e61ff7bc",
+            "c95cb1fc11a8caaa",
+            "098a7dfcaca63759",
+            "c351d0f96b9ed82e",
+            "9d503f63c8111459",
+            "816370bc28a0d2ce",
+            "2cc71cd606a71822",
+            "5af63be5987994ef",
+            "34a7fa34ca36f768",
+            "fa53ca2d61491cd3",
+            "bfa1daf09d01da91",
+            "5ca3d7ed2c334457",
+            "eacfe414a912870e",
+            "30e5d2e891dc7e91",
+            "451817fa636ccfea",
+            "fc7e71e94b146e41",
+            "efd722fe4d5218e8",
+            "d117b3bc3d9bc425",
+            "34f71441937a48d2",
+            "b681ca30a75bd999",
+            "58710ccd2ea10d48",
+            "6ddbcd31a55b24d2",
+            "026bdf60530e41c3",
+            "a9cb29e70856886a",
+            "eefc56dad16278d3",
+            "5ac02f38c58e2f82",
+            "b659e37ad2b07194",
+            "ac1085113f31bfe1",
+            "ac0ab34606d4ea26",
+            "38ab4e5276f89a9e",
+            "565d0ed2d390c29f",
+            "a69eed1aedd5f544",
+            "d8b9cc674185a45f",
+            "0d75207336e18215",
+            "14f37d9f667fc60e",
+            "0d98b0ffbaa16d51",
+            "a62082d70777db2a",
+            "037310c81d591092",
+            "9283d9486aa79e36",
+            "3fca2bd86f25004e",
+            "af771b6e1a81fbca",
+            "bb892c6122646d5a",
+            "1a419d8dcff0429d",
+            "18d981ae1c94758d",
+            "e08fb4ed3dc0f0ba",
+            "168eb5ddb0317485",
+            "60915c50dbc8ca36",
+            "0510e62e3a3ba5eb",
+            "5fbd6d89496ce1de",
+            "83256e434254d83b"
+        ],
+        "x": 69,
+        "y": 789,
+        "w": 1427,
+        "h": 1342
+    },
+    {
+        "id": "021976c9edcd4e51",
+        "type": "group",
+        "z": "0b340730f9019cb7",
+        "name": "Hide forecast",
+        "style": {
+            "stroke": "#000000",
+            "fill": "#ff0000",
+            "label": true,
+            "color": "#000000"
+        },
+        "nodes": [
+            "0f563d48cc604350"
+        ],
+        "x": 34,
+        "y": 4,
+        "w": 172,
+        "h": 82
+    },
+    {
+        "id": "9557a7d90c048ee9",
+        "type": "group",
+        "z": "0b340730f9019cb7",
+        "name": "Get price data from tomorrow",
+        "style": {
+            "stroke": "#000000",
+            "fill": "#c8e7a7",
+            "label": true,
+            "color": "#000000"
+        },
+        "nodes": [
+            "5db99e4a99d4f1ba",
+            "60c18413fa16656d",
+            "e8f5d2387aeb94a2",
+            "2a19dbfd6bbebde7",
+            "133003894b38ca17",
+            "df67bb8671da78e5",
+            "6f7c348b2bf5b6c0",
+            "709fefd4a3855425",
+            "27bed3a1510cac67",
+            "299e306d756b90c4",
+            "8294c5bb45a03a53",
+            "9e83b8f17faf5891",
+            "762b49efa79cc222",
+            "f7b64f8720bf790c",
+            "392a595c61d4b927",
+            "6998cff03e190374",
+            "2257436e30f9afe7",
+            "ec0a817a5bbdbe2c",
+            "f043dcc5a1aa1941",
+            "7d5c645c367d29e2",
+            "fa0648fbe1817e89",
+            "c10b9b33134cea80",
+            "a412c85e10a9a61f",
+            "8e1d9ae7e0b77e44",
+            "199072759cb0d64b",
+            "baf76a97278861e1",
+            "b017aaba5c969af4"
+        ],
+        "x": 1599,
+        "y": 154,
+        "w": 1392,
+        "h": 532
+    },
+    {
+        "id": "d8e75637a1488a73",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "x": 925,
+        "y": 285,
+        "wires": [
+            [
+                "283d5231f866a73e",
+                "ca1f6b017211735a"
+            ]
+        ]
+    },
+    {
+        "id": "34a7fa34ca36f768",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "x": 260,
+        "y": 1920,
+        "wires": [
+            [
+                "9726a65e8bd74e28",
+                "098a7dfcaca63759",
+                "c351d0f96b9ed82e",
+                "fa53ca2d61491cd3",
+                "e08fb4ed3dc0f0ba"
+            ]
+        ]
+    },
+    {
+        "id": "44ca3ba7e77a56f5",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "x": 760,
+        "y": 660,
+        "wires": [
+            [
+                "41429cf48397ae8c"
+            ]
+        ]
+    },
+    {
+        "id": "b7785627e099fcfc",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "x": 330,
+        "y": 285,
+        "wires": [
+            [
+                "8d90f861f43eabe3"
+            ]
+        ]
+    },
+    {
+        "id": "6b70b68bfcdc6961",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "x": 645,
+        "y": 285,
+        "wires": [
+            [
+                "a0c3348d7ab3cad2",
+                "91ddbe8f9ff5ba77"
+            ]
+        ]
+    },
+    {
+        "id": "ec0a817a5bbdbe2c",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "x": 2405,
+        "y": 285,
+        "wires": [
+            [
+                "60c18413fa16656d",
+                "762b49efa79cc222"
+            ]
+        ]
+    },
+    {
+        "id": "f043dcc5a1aa1941",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "x": 1785,
+        "y": 285,
+        "wires": [
+            [
+                "fa0648fbe1817e89"
+            ]
+        ]
+    },
+    {
+        "id": "7d5c645c367d29e2",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "x": 2145,
+        "y": 285,
+        "wires": [
+            [
+                "5db99e4a99d4f1ba",
+                "9e83b8f17faf5891"
+            ]
+        ]
+    },
+    {
+        "id": "199072759cb0d64b",
+        "type": "junction",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "x": 2115,
+        "y": 285,
+        "wires": [
+            [
+                "7d5c645c367d29e2"
+            ]
+        ]
+    },
+    {
+        "id": "a0c3348d7ab3cad2",
+        "type": "json",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Convert to json",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 820,
+        "y": 285,
+        "wires": [
+            [
+                "d8e75637a1488a73"
+            ]
+        ]
+    },
+    {
+        "id": "283d5231f866a73e",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 60",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 960,
+        "y": 335,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "d753bd9a5d59ce37",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "2eea48640d03a5a0",
+        "name": "16h",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "00 16 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 215,
+        "y": 330,
+        "wires": [
+            [
+                "b7785627e099fcfc"
+            ]
+        ]
+    },
+    {
+        "id": "928513d9dd538eb9",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Global save ZonneplanTijdsloten",
+        "rules": [
+            {
+                "t": "set",
+                "p": "ZonneplanTijdsloten",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1345,
+        "y": 275,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "eae7194a1c089372",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "PVSurplusW",
+        "func": "//var solarpwr = Number(global.get(\"SolarPwr\")[0]);\n//var actualuse = Number(global.get(\"ActualUse\")[0]) ;\n//var surplus = solarpwr - actualuse ; //or negative p1 power\n\nvar p1pwr = Number(global.get(\"P1Power\"))\n\nif(p1pwr < 0){\n    p1pwr = Math.abs(p1pwr)\n    global.set(\"PVSurplusW\" ,p1pwr) \n}\n\nelse {\n    p1pwr = 0 \n    global.set(\"PVSurplusW\" ,p1pwr)\n}\nmsg.payload = p1pwr ;\n\nnode.status({fill:'green',shape:'ring',text:'Surplus ' + p1pwr});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 1590,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "770b9c2f4931b207",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "1 sec",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "1",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 230,
+        "y": 1440,
+        "wires": [
+            [
+                "eae7194a1c089372",
+                "673501192468e781"
+            ]
+        ]
+    },
+    {
+        "id": "8f91ad782f0ec313",
+        "type": "file in",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "",
+        "filename": "/home/pi/prijs.txt",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 580,
+        "y": 480,
+        "wires": [
+            [
+                "4b740d9cf737339c",
+                "a0c3348d7ab3cad2"
+            ]
+        ]
+    },
+    {
+        "id": "553b848c17a00e15",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Reload ",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "20",
+        "topic": "",
+        "x": 360,
+        "y": 480,
+        "wires": [
+            [
+                "8f91ad782f0ec313"
+            ]
+        ]
+    },
+    {
+        "id": "4b740d9cf737339c",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 56",
+        "active": true,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 700,
+        "y": 485,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "b420f077f3601933",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "1 min",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 210,
+        "y": 1350,
+        "wires": [
+            [
+                "8af339bb5a35236f",
+                "d1fd2425dac9094f",
+                "d36bf1b368b2e3fb",
+                "7d0cc456f8d74f12",
+                "264b3ecece070eb7",
+                "ca6ef4c76c3ab5bd",
+                "34a7fa34ca36f768",
+                "cc0d21a76d94c420",
+                "451817fa636ccfea",
+                "fc7e71e94b146e41",
+                "d117b3bc3d9bc425",
+                "b681ca30a75bd999",
+                "bb892c6122646d5a"
+            ]
+        ]
+    },
+    {
+        "id": "64053bbd41f42864",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "ZonneplanCurrentHour",
+        "rules": [
+            {
+                "t": "set",
+                "p": "ZonneplanCurrentHour",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1050,
+        "y": 830,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8af339bb5a35236f",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Price current hour (Zonneplan)",
+        "func": "msg.payload = global.get(\"ZonneplanTijdsloten\") ;\n\n\nvar date = new Date();\n\nvar Chour = date.getHours() ;\n\n\nvar msg = Number(msg.payload.data[Chour].prijsZP) ;\nnode.status({ fill: \"green\", shape: \"ring\", text: \"Current Price: \" + msg });\nmsg.topic = \"CurrentPrice\" ;\nreturn [{payload: msg}];\n\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 720,
+        "y": 890,
+        "wires": [
+            [
+                "64053bbd41f42864"
+            ]
+        ]
+    },
+    {
+        "id": "8082a8d3ba91cd57",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "0h",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "01 00 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 220,
+        "y": 240,
+        "wires": [
+            [
+                "b7785627e099fcfc"
+            ]
+        ]
+    },
+    {
+        "id": "41429cf48397ae8c",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "1 if NaN",
+        "func": "var price = msg.payload ;\n\nif (isNaN(price)){\n    msg.payload = 1\n}\nelse{\n    msg.payload = null\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 265,
+        "y": 635,
+        "wires": [
+            [
+                "cd9bdd56260faab3"
+            ]
+        ]
+    },
+    {
+        "id": "cd9bdd56260faab3",
+        "type": "rbe",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "",
+        "func": "rbe",
+        "gap": "",
+        "start": "",
+        "inout": "out",
+        "septopics": false,
+        "property": "payload",
+        "topi": "topic",
+        "x": 405,
+        "y": 635,
+        "wires": [
+            [
+                "faec114a0cbf09be",
+                "8f91ad782f0ec313"
+            ]
+        ]
+    },
+    {
+        "id": "faec114a0cbf09be",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 60",
+        "active": false,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 510,
+        "y": 635,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "d1fd2425dac9094f",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Cheap hours",
+        "func": "msg.payload = global.get(\"ZonneplanCheapSlotTexts\") ;\n\n// Zet de array om naar een komma-gescheiden tekst\nmsg.payload = msg.payload.join(', ');\nreturn msg;\n\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 1270,
+        "wires": [
+            [
+                "4497cabf240f26cc",
+                "026bdf60530e41c3"
+            ]
+        ]
+    },
+    {
+        "id": "d36bf1b368b2e3fb",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Expensive hours",
+        "func": "msg.payload = global.get(\"ZonneplanExpensiveSlotTexts\") ;\n\n// Zet de array om naar een komma-gescheiden tekst\nmsg.payload = msg.payload.join(', ');\nreturn msg;\n\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 1310,
+        "wires": [
+            [
+                "e42f4392255a51c1",
+                "5ac02f38c58e2f82"
+            ]
+        ]
+    },
+    {
+        "id": "7d0cc456f8d74f12",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Cheap avg",
+        "func": "msg.payload = global.get(\"ZonneplanCheapAvg\") ;\n\n// Zet de array om naar een komma-gescheiden tekst\n// msg.payload = msg.payload.join(', ');\n\nmsg.payload = msg.payload.toFixed(3);\nreturn msg;\n\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 665,
+        "y": 1355,
+        "wires": [
+            [
+                "b333322c6ef569e8",
+                "eefc56dad16278d3"
+            ]
+        ]
+    },
+    {
+        "id": "311d10fe6552ba94",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 60",
+        "active": false,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 1230,
+        "y": 335,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "85fbf241efe504a2",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 60",
+        "active": false,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 1210,
+        "y": 395,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "1de64d12ce5e0b73",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 56",
+        "active": true,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 1230,
+        "y": 275,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "91ddbe8f9ff5ba77",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "debug 56",
+        "active": true,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "counter",
+        "x": 675,
+        "y": 285,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "ca1f6b017211735a",
+        "type": "switch",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "valid?",
+        "property": "payload.code",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "5",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "6",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 1045,
+        "y": 285,
+        "wires": [
+            [
+                "311d10fe6552ba94",
+                "928513d9dd538eb9",
+                "1254813d8bb9fce7",
+                "1de64d12ce5e0b73"
+            ],
+            [
+                "85fbf241efe504a2"
+            ]
+        ]
+    },
+    {
+        "id": "1254813d8bb9fce7",
+        "type": "file",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "",
+        "filename": "/home/pi/prijs.txt",
+        "filenameType": "str",
+        "appendNewline": false,
+        "createDir": true,
+        "overwriteFile": "true",
+        "encoding": "none",
+        "x": 1295,
+        "y": 335,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ecd24309125618d1",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Reload",
+        "info": "",
+        "x": 310,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "48de021fbf37c076",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Storage",
+        "info": "",
+        "x": 1435,
+        "y": 335,
+        "wires": []
+    },
+    {
+        "id": "fb31dd5278c99852",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "fault?",
+        "info": "",
+        "x": 145,
+        "y": 635,
+        "wires": []
+    },
+    {
+        "id": "cc0d21a76d94c420",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "bcf3e7d763f01940",
+        "name": "Build cheap/expensive hour lists V2",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 24) {\n    node.status({fill:'red',shape:'ring',text:'no ZonneplanTijdsloten'});\n    return null;\n}\n\nconst cheapCount = 4;\nconst expensiveMaxCount = 1; // aantal dure uren voor max ontladen\nconst minSpread = 0.08;      // 8 cent boven gemiddelde goedkope uren\n\nlet uren = raw.data.map((item, index) => ({\n    uur: index,\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (uren.length === 0) {\n    node.status({fill:'red',shape:'ring',text:'no valid prices'});\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...uren.map(x => x.prijs));\n\nlet cheapHours = [...uren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.uur - b.uur)\n    .map(x => x.uur);\n\n// Gemiddelde prijs van de gekozen goedkope uren berekenen\nlet cheapPrices = uren\n    .filter(x => cheapHours.includes(x.uur))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\n// Duurste uur berekenen\nlet duurste = [...uren].sort((a, b) => b.prijs - a.prijs)[0];\n\nlet duursteUur = duurste.uur;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\n// Alleen het duurste uur kiezen als het genoeg boven cheapAvg ligt\nlet expensiveHours = [...uren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.uur - b.uur)\n    .map(x => x.uur);\n\nfunction mergeHoursToSlots(hours) {\n    if (!hours.length) return [];\n    let slots = [];\n    let start = hours[0];\n    let end = hours[0];\n\n    for (let i = 1; i < hours.length; i++) {\n        if (hours[i] === end + 1) {\n            end = hours[i];\n        } else {\n            slots.push({\n                starttijd: start.toString().padStart(2, '0') + ':00',\n                eindtijd: (end + 1).toString().padStart(2, '0') + ':00'\n            });\n            start = hours[i];\n            end = hours[i];\n        }\n    }\n\n    slots.push({\n        starttijd: start.toString().padStart(2, '0') + ':00',\n        eindtijd: (end + 1).toString().padStart(2, '0') + ':00'\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeHoursToSlots(cheapHours);\nlet expensiveSlots = mergeHoursToSlots(expensiveHours);\n\nglobal.set('ZonneplanCheapHours', cheapHours);\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanExpensiveHours', expensiveHours);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\n\nglobal.set('ZonneplanDuursteUur', duursteUur);\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapHours,\n    cheapSlots,\n    expensiveHours,\n    expensiveSlots,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteUur,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text:\n        'cheap ' + cheapHours.join(',') +\n        ' | duurste ' + duursteUur +\n        ' €' + duurstePrijs.toFixed(3) +\n        ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 1410,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "264b3ecece070eb7",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "duurste uur prijs",
+        "func": "\nmsg.payload = global.get(\"ZonneplanDuurstePrijs\") ;\n\n// Zet de array om naar een komma-gescheiden tekst\n// msg.payload = msg.payload.join(', ');\n\nmsg.payload = msg.payload.toFixed(3);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 1220,
+        "wires": [
+            [
+                "40672817a6c65717",
+                "ac1085113f31bfe1"
+            ]
+        ]
+    },
+    {
+        "id": "ca6ef4c76c3ab5bd",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "duurste uur prijs",
+        "func": "\nmsg.payload = global.get(\"ZonneplanSpreadDuursteVsCheapAvg\") ;\n\n// Zet de array om naar een komma-gescheiden tekst\n// msg.payload = msg.payload.join(', ');\n\nmsg.payload = msg.payload.toFixed(3);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 685,
+        "y": 1175,
+        "wires": [
+            [
+                "80e24aa8b656debe",
+                "58710ccd2ea10d48"
+            ]
+        ]
+    },
+    {
+        "id": "673501192468e781",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "EnergyMode",
+        "func": "msg.payload = global.get(\"EnergyModePayload.mode\") ;\n\n\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 1650,
+        "wires": [
+            [
+                "0b24393297bfa232",
+                "ac0ab34606d4ea26"
+            ]
+        ]
+    },
+    {
+        "id": "a47c2ca99b39090d",
+        "type": "subflow:3f235640b7cb44a9",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "x": 860,
+        "y": 2030,
+        "wires": [
+            [
+                "a4e744e8fcbdd150",
+                "a69eed1aedd5f544"
+            ]
+        ]
+    },
+    {
+        "id": "c95cb1fc11a8caaa",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Import some HA solar forcast",
+        "info": "",
+        "x": 480,
+        "y": 1815,
+        "wires": []
+    },
+    {
+        "id": "9d503f63c8111459",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "topic",
+                "pt": "msg",
+                "to": "Est A",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 800,
+        "y": 1920,
+        "wires": [
+            [
+                "2cc71cd606a71822"
+            ]
+        ]
+    },
+    {
+        "id": "816370bc28a0d2ce",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "topic",
+                "pt": "msg",
+                "to": "Est B",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 800,
+        "y": 1970,
+        "wires": [
+            [
+                "2cc71cd606a71822"
+            ]
+        ]
+    },
+    {
+        "id": "5af63be5987994ef",
+        "type": "subflow:3f235640b7cb44a9",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "x": 1080,
+        "y": 1950,
+        "wires": [
+            [
+                "f26e35c1e61ff7bc",
+                "565d0ed2d390c29f"
+            ]
+        ]
+    },
+    {
+        "id": "bfa1daf09d01da91",
+        "type": "subflow:3f235640b7cb44a9",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "x": 860,
+        "y": 2090,
+        "wires": [
+            [
+                "eacfe414a912870e",
+                "0d75207336e18215"
+            ]
+        ]
+    },
+    {
+        "id": "975cc5ef447b9533",
+        "type": "ui_button",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "",
+        "group": "78f49ffbd11e559b",
+        "order": 12,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "label": "Reload prices from file",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "1",
+        "payloadType": "num",
+        "topic": "payload",
+        "topicType": "msg",
+        "x": 425,
+        "y": 390,
+        "wires": [
+            [
+                "8f91ad782f0ec313"
+            ]
+        ]
+    },
+    {
+        "id": "d912666a7653145c",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 13,
+        "width": 6,
+        "height": 1,
+        "name": "Now",
+        "label": "Now",
+        "format": "{{msg.payload}} euro",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ff8605",
+        "x": 1000,
+        "y": 950,
+        "wires": []
+    },
+    {
+        "id": "4497cabf240f26cc",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 2,
+        "width": "0",
+        "height": "0",
+        "name": "Cheap Hours",
+        "label": "Cheap Hours:",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "13",
+        "color": "#2ec27e",
+        "x": 1050,
+        "y": 1270,
+        "wires": []
+    },
+    {
+        "id": "e42f4392255a51c1",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 4,
+        "width": "0",
+        "height": "0",
+        "name": "Expensive Hours",
+        "label": "Expensive Hours:",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "13",
+        "color": "#f66151",
+        "x": 1030,
+        "y": 1310,
+        "wires": []
+    },
+    {
+        "id": "b333322c6ef569e8",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "Cheap avg",
+        "label": "Cheap avg",
+        "format": "{{msg.payload}} euro",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#2ec27e",
+        "x": 1015,
+        "y": 1355,
+        "wires": []
+    },
+    {
+        "id": "40672817a6c65717",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 5,
+        "width": 6,
+        "height": 1,
+        "name": "Expensive hour price",
+        "label": "Expensive hour price",
+        "format": "{{msg.payload}} euro",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#f66151",
+        "x": 985,
+        "y": 1220,
+        "wires": []
+    },
+    {
+        "id": "80e24aa8b656debe",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "Delta price",
+        "label": "Delta price",
+        "format": "{{msg.payload}} euro",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#fafafa",
+        "x": 995,
+        "y": 1175,
+        "wires": []
+    },
+    {
+        "id": "0b24393297bfa232",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 8,
+        "width": 6,
+        "height": 1,
+        "name": "EnergyMode",
+        "label": "EnergyMode",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#fafafa",
+        "x": 1030,
+        "y": 1650,
+        "wires": []
+    },
+    {
+        "id": "a4e744e8fcbdd150",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 10,
+        "width": 6,
+        "height": 1,
+        "name": "Est today ",
+        "label": "Estimated today ",
+        "format": "{{msg.payload}} kWh",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#a8a8a8",
+        "x": 1040,
+        "y": 2030,
+        "wires": []
+    },
+    {
+        "id": "f26e35c1e61ff7bc",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 9,
+        "width": 6,
+        "height": 1,
+        "name": "Est next hour",
+        "label": "Estimated next hour",
+        "format": "{{msg.payload}} kWh",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#a8a8a8",
+        "x": 1240,
+        "y": 1950,
+        "wires": []
+    },
+    {
+        "id": "eacfe414a912870e",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 11,
+        "width": 6,
+        "height": 1,
+        "name": "Est tomorrow ",
+        "label": "Estimated tomorrow ",
+        "format": "{{msg.payload}} kWh",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#a8a8a8",
+        "x": 1030,
+        "y": 2090,
+        "wires": []
+    },
+    {
+        "id": "5ca3d7ed2c334457",
+        "type": "ui_chart",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "group": "78f49ffbd11e559b",
+        "order": 14,
+        "width": "6",
+        "height": "5",
+        "label": "",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm",
+        "interpolate": "step",
+        "nodata": "",
+        "dot": false,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": "24",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 940,
+        "y": 1115,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9726a65e8bd74e28",
+        "type": "api-current-state",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "server": "6ad6bd245c78b95a",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "sensor.energy_production_today_2",
+        "state_type": "str",
+        "blockInputOverrides": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entityState"
+            },
+            {
+                "property": "data",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entity"
+            }
+        ],
+        "for": "0",
+        "forType": "num",
+        "forUnits": "minutes",
+        "override_topic": false,
+        "state_location": "payload",
+        "override_payload": "msg",
+        "entity_location": "data",
+        "override_data": "msg",
+        "x": 550,
+        "y": 2030,
+        "wires": [
+            [
+                "a47c2ca99b39090d"
+            ]
+        ]
+    },
+    {
+        "id": "098a7dfcaca63759",
+        "type": "api-current-state",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "server": "6ad6bd245c78b95a",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "sensor.energy_next_hour_2",
+        "state_type": "str",
+        "blockInputOverrides": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "string",
+                "valueType": "entityState"
+            },
+            {
+                "property": "data",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entity"
+            }
+        ],
+        "for": "0",
+        "forType": "num",
+        "forUnits": "minutes",
+        "override_topic": false,
+        "state_location": "payload",
+        "override_payload": "msg",
+        "entity_location": "data",
+        "override_data": "msg",
+        "x": 520,
+        "y": 1920,
+        "wires": [
+            [
+                "9d503f63c8111459"
+            ]
+        ]
+    },
+    {
+        "id": "c351d0f96b9ed82e",
+        "type": "api-current-state",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "server": "6ad6bd245c78b95a",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "sensor.energy_next_hour_3",
+        "state_type": "str",
+        "blockInputOverrides": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entityState"
+            },
+            {
+                "property": "data",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entity"
+            }
+        ],
+        "for": "0",
+        "forType": "num",
+        "forUnits": "minutes",
+        "override_topic": false,
+        "state_location": "payload",
+        "override_payload": "msg",
+        "entity_location": "data",
+        "override_data": "msg",
+        "x": 520,
+        "y": 1965,
+        "wires": [
+            [
+                "816370bc28a0d2ce"
+            ]
+        ]
+    },
+    {
+        "id": "fa53ca2d61491cd3",
+        "type": "api-current-state",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "server": "6ad6bd245c78b95a",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "sensor.energy_production_tomorrow_2",
+        "state_type": "str",
+        "blockInputOverrides": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "string",
+                "valueType": "entityState"
+            },
+            {
+                "property": "data",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entity"
+            }
+        ],
+        "for": "0",
+        "forType": "num",
+        "forUnits": "minutes",
+        "override_topic": false,
+        "state_location": "payload",
+        "override_payload": "msg",
+        "entity_location": "data",
+        "override_data": "msg",
+        "x": 560,
+        "y": 2090,
+        "wires": [
+            [
+                "bfa1daf09d01da91"
+            ]
+        ]
+    },
+    {
+        "id": "2cc71cd606a71822",
+        "type": "SumUltimate",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Math",
+        "property": "payload",
+        "math": "sum",
+        "subtractstartfrom": "",
+        "x": 960,
+        "y": 1950,
+        "wires": [
+            [
+                "5af63be5987994ef"
+            ]
+        ]
+    },
+    {
+        "id": "30e5d2e891dc7e91",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "per 1 aug 15min prijzen",
+        "info": "",
+        "x": 480,
+        "y": 1560,
+        "wires": []
+    },
+    {
+        "id": "451817fa636ccfea",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "bcf3e7d763f01940",
+        "name": "Build cheap/expensive hour(15min) lists V3",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\n// Controle aangepast naar 96 datapunten voor een volledige kwartierdag\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({fill:'red',shape:'ring',text:'geen volledige kwartierdata (96 slots)'});\n    return null;\n}\n\n// Omrekening van uren naar kwartieren (4 kwartieren per uur)\nconst cheapCount = 4 * 4;         // 16 kwartieren (was 4 uur)\nconst expensiveMaxCount = 1 * 4;  // max 4 kwartieren (was 1 uur)\nconst minSpread = 0.08;           // 8 cent boven gemiddelde goedkope kwartieren\n\nlet kwartieren = raw.data.map((item, index) => {\n    let totaalMinuten = index * 15;\n    let u = Math.floor(totaalMinuten / 60);\n    let m = totaalMinuten % 60;\n    \n    // Maak een leesbare tijdstring voor identificatiebv. \"14:15\"\n    let tijdString = u.toString().padStart(2, '0') + ':' + m.toString().padStart(2, '0');\n\n    return {\n        index: index,\n        tijd: tijdString,\n        prijs: Number(item.prijsZP)\n    };\n}).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({fill:'red',shape:'ring',text:'no valid prices'});\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\n// Gemiddelde prijs van de gekozen goedkope kwartieren berekenen\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\n// Duurste kwartier berekenen\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\n\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\n// Alleen de duurste kwartieren kiezen als ze genoeg boven cheapAvg liggen\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\n// Nieuwe slimme merge functie die rekening houdt met kwartieren (:00, :15, :30, :45)\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    function indexToTime(idx) {\n        let mins = idx * 15;\n        return Math.floor(mins / 60).toString().padStart(2, '0') + ':' + (mins % 60).toString().padStart(2, '0');\n    }\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1) // +1 kwartier omdat eindtijd exclusief is\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\n// Converteer indexen terug naar leesbare tijden voor de notificatie/logging\nlet cheapHoursLabels = kwartieren.filter(x => cheapQuarters.includes(x.index)).map(x => x.tijd);\n\nglobal.set('ZonneplanCheapHours', cheapQuarters); // hernoemd naar indexen voor compatibiliteit in loops\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanExpensiveHours', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\n\nglobal.set('ZonneplanDuursteUur', duursteTijd); // Slaat nu de tijd \"18:15\" op ipv een getal\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapSlots,\n    expensiveQuarters,\n    expensiveSlots,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text:\n        'cheap slots: ' + cheapSlots.length +\n        ' | duurste ' + duursteTijd +\n        ' €' + duurstePrijs.toFixed(3) +\n        ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 790,
+        "y": 1415,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fc7e71e94b146e41",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "bcf3e7d763f01940",
+        "name": "Build cheap/expensive hour(15min-time) lists V4",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\n\n// Need a full day of 15-minute slots\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({ fill: 'red', shape: 'ring', text: 'geen volledige kwartierdata (96 slots)' });\n    return null;\n}\n\nconst cheapCount = 4 * 4;        // 16 kwartieren\nconst expensiveMaxCount = 1 * 4;  // max 4 kwartieren\nconst minSpread = 0.08;          // 8 cent boven cheap average\n\nfunction indexToTime(idx) {\n    const mins = idx * 15;\n    const h = Math.floor(mins / 60).toString().padStart(2, '0');\n    const m = (mins % 60).toString().padStart(2, '0');\n    return `${h}:${m}`;\n}\n\nlet kwartieren = raw.data.map((item, index) => ({\n    index,\n    tijd: indexToTime(index),\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no valid prices' });\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1)\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\nlet cheapQuarterTexts = cheapQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet expensiveQuarterTexts = expensiveQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet cheapSlotTexts = cheapSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\nlet expensiveSlotTexts = expensiveSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\n\nglobal.set('ZonneplanCheapHours', cheapQuarters);\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanCheapSlotTexts', cheapSlotTexts);\nglobal.set('ZonneplanExpensiveHours', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanExpensiveSlotTexts', expensiveSlotTexts);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\nglobal.set('ZonneplanDuursteUur', duursteTijd);\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapQuarterTexts,\n    cheapSlots,\n    cheapSlotTexts,\n    expensiveQuarters,\n    expensiveQuarterTexts,\n    expensiveSlots,\n    expensiveSlotTexts,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteIndex,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text: 'cheap slots: ' + cheapSlots.length + ' | duurste ' + duursteTijd + ' €' + duurstePrijs.toFixed(3) + ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 840,
+        "y": 1415,
+        "wires": [
+            [
+                "efd722fe4d5218e8"
+            ]
+        ]
+    },
+    {
+        "id": "efd722fe4d5218e8",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "debug 81",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1215,
+        "y": 1440,
+        "wires": []
+    },
+    {
+        "id": "d117b3bc3d9bc425",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Price current quarter (Zonneplan)",
+        "func": "let data = global.get(\"ZonneplanTijdsloten\");\n\nlet now = new Date();\n\nlet hour = now.getHours();\nlet quarter = Math.floor(now.getMinutes() / 15);\n\nlet index = hour * 4 + quarter;\n\nlet price = Number(data.data[index].prijsZP);\n\nnode.status({\n    fill: \"green\",\n    shape: \"ring\",\n    text: \"Current Price: \" + price\n});\n\nreturn [{\n    topic: \"CurrentPrice\",\n    payload: price\n}];",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 730,
+        "y": 950,
+        "wires": [
+            [
+                "d912666a7653145c",
+                "34f71441937a48d2",
+                "44ca3ba7e77a56f5",
+                "0d98b0ffbaa16d51"
+            ]
+        ]
+    },
+    {
+        "id": "34f71441937a48d2",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "ZonneplanNow",
+        "rules": [
+            {
+                "t": "set",
+                "p": "ZonneplanNow",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1030,
+        "y": 890,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b681ca30a75bd999",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Prep graph 15min",
+        "func": "var invoerData = global.get(\"ZonneplanTijdsloten.data\") || [];\n\nvar lijnPrijs = [];\nvar lijnPrijsZP = [];\nvar markerNu = [];\n\n// Huidig kwartier bepalen\nvar nu = new Date();\nnu.setSeconds(0, 0);\nnu.setMinutes(Math.floor(nu.getMinutes() / 15) * 15);\n\nvar huidigKwartier = nu.getTime();\n\nvar huidigePrijs = null;\nvar minPrijs = Infinity;\nvar maxPrijs = -Infinity;\n\nfor (var i = 0; i < invoerData.length; i++) {\n\n    var item = invoerData[i];\n\n        var datum = new Date(item.datum);\n            datum.setSeconds(0, 0);\n\n                var timestamp = datum.getTime();\n\n                    var prijs = Number(item.prijs);\n                        var prijsZP = Number(item.prijsZP);\n\n                            // Grafieklijnen\n                                lijnPrijs.push({\n                                        x: timestamp,\n                                                y: prijs\n                                                    });\n\n                                                        lijnPrijsZP.push({\n                                                                x: timestamp,\n                                                                        y: prijsZP\n                                                                            });\n\n                                                                                // Min/max bepalen\n                                                                                    if (!isNaN(prijs)) {\n                                                                                            minPrijs = Math.min(minPrijs, prijs);\n                                                                                                    maxPrijs = Math.max(maxPrijs, prijs);\n                                                                                                        }\n\n                                                                                                            if (!isNaN(prijsZP)) {\n                                                                                                                    minPrijs = Math.min(minPrijs, prijsZP);\n                                                                                                                            maxPrijs = Math.max(maxPrijs, prijsZP);\n                                                                                                                                }\n\n                                                                                                                                    // Marker op huidige kwartier\n                                                                                                                                        if (timestamp === huidigKwartier) {\n                                                                                                                                                huidigePrijs = prijs;\n                                                                                                                                                    }\n                                                                                                                                                    }\n\n                                                                                                                                                    // Verticale \"Now\"-lijn\n                                                                                                                                                    if (huidigePrijs !== null && minPrijs !== Infinity && maxPrijs !== -Infinity) {\n                                                                                                                                                        markerNu.push({\n                                                                                                                                                                x: huidigKwartier,\n                                                                                                                                                                        y: minPrijs\n                                                                                                                                                                            });\n\n                                                                                                                                                                                markerNu.push({\n                                                                                                                                                                                        x: huidigKwartier,\n                                                                                                                                                                                                y: maxPrijs\n                                                                                                                                                                                                    });\n                                                                                                                                                                                                    }\n\n                                                                                                                                                                                                    msg.payload = [{\n                                                                                                                                                                                                        series: [\n                                                                                                                                                                                                                \"Price\",\n                                                                                                                                                                                                                        \"Price All in\",\n                                                                                                                                                                                                                                \"Now\"\n                                                                                                                                                                                                                                    ],\n                                                                                                                                                                                                                                        data: [\n                                                                                                                                                                                                                                                lijnPrijs,\n                                                                                                                                                                                                                                                        lijnPrijsZP,\n                                                                                                                                                                                                                                                                markerNu\n                                                                                                                                                                                                                                                                    ]\n                                                                                                                                                                                                                                                                    }];\n\n                                                                                                                                                                                                                                                                    if (huidigePrijs !== null) {\n                                                                                                                                                                                                                                                                        msg.ui_control = {\n                                                                                                                                                                                                                                                                                options: {\n                                                                                                                                                                                                                                                                                            title: \"Huidige prijs: \" + huidigePrijs.toFixed(2) + \" ct/kWh\"\n                                                                                                                                                                                                                                                                                                    }\n                                                                                                                                                                                                                                                                                                        };\n                                                                                                                                                                                                                                                                                                        }\n\n                                                                                                                                                                                                                                                                                                        return msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 705,
+        "y": 1115,
+        "wires": [
+            [
+                "5ca3d7ed2c334457"
+            ]
+        ]
+    },
+    {
+        "id": "58710ccd2ea10d48",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} euro\n",
+        "output": "str",
+        "x": 1110,
+        "y": 1175,
+        "wires": [
+            [
+                "6ddbcd31a55b24d2"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "6ddbcd31a55b24d2",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 19,
+        "width": 0,
+        "height": 0,
+        "name": "Delta price",
+        "label": "Delta price",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ffffff",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1220,
+        "y": 1175,
+        "wires": []
+    },
+    {
+        "id": "026bdf60530e41c3",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 13,
+        "width": "12",
+        "height": "1",
+        "name": "Cheap Hours",
+        "label": "Cheap Hours",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "13",
+        "color": "#2ec27e",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1220,
+        "y": 1270,
+        "wires": []
+    },
+    {
+        "id": "a9cb29e70856886a",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 18,
+        "width": "12",
+        "height": "1",
+        "name": "Cheap avg",
+        "label": "Cheap avg",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#2ec27e",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1225,
+        "y": 1355,
+        "wires": []
+    },
+    {
+        "id": "eefc56dad16278d3",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} euro\n",
+        "output": "str",
+        "x": 1110,
+        "y": 1355,
+        "wires": [
+            [
+                "a9cb29e70856886a"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "5ac02f38c58e2f82",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 12,
+        "width": "0",
+        "height": "0",
+        "name": "Expensive Hours",
+        "label": "Expensive Hours",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "13",
+        "color": "#ed333b",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1240,
+        "y": 1310,
+        "wires": []
+    },
+    {
+        "id": "b659e37ad2b07194",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 17,
+        "width": "12",
+        "height": "1",
+        "name": "Expensive hour price",
+        "label": "Expensive hour price",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ed333b",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1250,
+        "y": 1220,
+        "wires": []
+    },
+    {
+        "id": "ac1085113f31bfe1",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} euro\n",
+        "output": "str",
+        "x": 1110,
+        "y": 1220,
+        "wires": [
+            [
+                "b659e37ad2b07194"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "ac0ab34606d4ea26",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 11,
+        "width": "12",
+        "height": "1",
+        "name": "Energy Mode",
+        "label": "Energy Mode",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ffffff",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1200,
+        "y": 1650,
+        "wires": []
+    },
+    {
+        "id": "38ab4e5276f89a9e",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 1,
+        "width": "12",
+        "height": "1",
+        "name": "Est next hour",
+        "label": "PV Est next hour",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#c0bfbc",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1400,
+        "y": 1950,
+        "wires": []
+    },
+    {
+        "id": "565d0ed2d390c29f",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} kWh\n",
+        "output": "str",
+        "x": 1305,
+        "y": 1950,
+        "wires": [
+            [
+                "38ab4e5276f89a9e"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "a69eed1aedd5f544",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} kWh\n",
+        "output": "str",
+        "x": 1145,
+        "y": 2030,
+        "wires": [
+            [
+                "d8b9cc674185a45f"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "d8b9cc674185a45f",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 3,
+        "width": "12",
+        "height": "1",
+        "name": "Est today",
+        "label": "PV Est today",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#c0bfbc",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1230,
+        "y": 2030,
+        "wires": []
+    },
+    {
+        "id": "0d75207336e18215",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} kWh\n",
+        "output": "str",
+        "x": 1145,
+        "y": 2090,
+        "wires": [
+            [
+                "14f37d9f667fc60e"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "14f37d9f667fc60e",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 4,
+        "width": "12",
+        "height": "1",
+        "name": "Est tomorrow",
+        "label": "PV Est tomorrow",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#c0bfbc",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1240,
+        "y": 2090,
+        "wires": []
+    },
+    {
+        "id": "d34e1a46342d1e5f",
+        "type": "ui-button",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "group": "5bbb4ae470c26847",
+        "name": "Reload prices from file",
+        "label": "Reload prices from file",
+        "order": 14,
+        "width": "12",
+        "height": "1",
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "1",
+        "payloadType": "num",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "green",
+        "textColor": "White",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 470,
+        "y": 360,
+        "wires": [
+            [
+                "8f91ad782f0ec313"
+            ]
+        ]
+    },
+    {
+        "id": "0d98b0ffbaa16d51",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} euro\n",
+        "output": "str",
+        "x": 1125,
+        "y": 950,
+        "wires": [
+            [
+                "a62082d70777db2a"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "a62082d70777db2a",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 15,
+        "width": 0,
+        "height": 0,
+        "name": "Now",
+        "label": "Now",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ff7800",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1200,
+        "y": 950,
+        "wires": []
+    },
+    {
+        "id": "037310c81d591092",
+        "type": "ui-chart",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "name": "zonneplan price chart",
+        "label": "",
+        "order": 16,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "timestamp",
+        "xAxisPropertyType": "msg",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": "2",
+        "showLegend": true,
+        "removeOlder": "2",
+        "removeOlderUnit": "86400",
+        "removeOlderPoints": "1000",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": false,
+        "gridColor": [
+            "#5b2067"
+        ],
+        "gridColorDefault": false,
+        "width": "10",
+        "height": "5",
+        "className": "",
+        "interpolation": "step",
+        "x": 1135,
+        "y": 1020,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9283d9486aa79e36",
+        "type": "ui-event",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "bcf3e7d763f01940",
+        "ui": "ed65cae6cca93de9",
+        "name": "",
+        "x": 145,
+        "y": 855,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3fca2bd86f25004e",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Prep graph 15min db2 timestamp",
+        "func": "var zonneplanObject = global.get(\"ZonneplanTijdsloten\") || {};\nvar invoerData = zonneplanObject.data || [];\nvar chartData = [];\n\nvar nu = new Date();\nnu.setSeconds(0, 0);\nnu.setMinutes(Math.floor(nu.getMinutes() / 15) * 15);\nvar huidigKwartier = nu.getTime();\n\nvar huidigePrijs = null;\nvar minPrijs = Infinity;\nvar maxPrijs = -Infinity;\n\n// 1. Loop door de 96 Zonneplan tijdsloten heen en verzamel de datapunten\nfor (var i = 0; i < invoerData.length; i++) {\n    var item = invoerData[i];\n    if (!item) continue;\n    \n    var datum = new Date(item.datum);\n    datum.setSeconds(0, 0);\n    var timestamp = datum.getTime(); \n\n    var prijs = Number(item.prijs);\n    var prijsZP = Number(item.prijsZP);\n\n    if (!isNaN(prijs)) {\n        chartData.push({ timestamp: timestamp, prijs: prijs, topic: \"Price\" });\n        minPrijs = Math.min(minPrijs, prijs);\n        maxPrijs = Math.max(maxPrijs, prijs);\n    }\n    if (!isNaN(prijsZP)) {\n        chartData.push({ timestamp: timestamp, prijs: prijsZP, topic: \"Price All in\" });\n        minPrijs = Math.min(minPrijs, prijsZP);\n        maxPrijs = Math.max(maxPrijs, prijsZP);\n    }\n    if (timestamp === huidigKwartier) {\n        huidigePrijs = prijs;\n    }\n}\n\n// 2. Voeg de verticale \"Now\"-lijn toe op het huidige kwartier\nif (huidigePrijs !== null && minPrijs !== Infinity && maxPrijs !== -Infinity) {\n    chartData.push({ timestamp: huidigKwartier, prijs: minPrijs, topic: \"Now\" });\n    chartData.push({ timestamp: huidigKwartier, prijs: maxPrijs, topic: \"Now\" });\n}\n\n// 3. Sorteer alle data netjes chronologisch van oud naar nieuw\nchartData.sort(function(a, b) { return a.timestamp - b.timestamp; });\n\n// 4. CRUCIAL: Wis eerst de volledige grafiek-cache op het dashboard\nnode.send({ action: \"replaceAll\", payload: [] });\n\n// 5. Wacht exact 50 milliseconden en schiet DAN pas de data erin\n// Dit geeft de eCharts-engine in Dashboard 2.0 de tijd om de reset te verwerken\nsetTimeout(function() {\n    chartData.forEach(function(punt) {\n        node.send({\n            topic: punt.topic,               // De naam van de lijn (Price, Price All in, Now)\n            payload: punt.prijs,             // De Y-waarde\n            timestamp: punt.timestamp         // De X-waarde\n        });\n    });\n}, 50);\n\n// Zorg dat het standaard return-mechanisme van de node niets dubbel stuurt\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 1020,
+        "wires": [
+            [
+                "037310c81d591092"
+            ]
+        ]
+    },
+    {
+        "id": "af771b6e1a81fbca",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "15 min",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "900",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "60",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 360,
+        "y": 1020,
+        "wires": [
+            [
+                "3fca2bd86f25004e"
+            ]
+        ]
+    },
+    {
+        "id": "0f563d48cc604350",
+        "type": "ui-template",
+        "z": "0b340730f9019cb7",
+        "g": "021976c9edcd4e51",
+        "group": "5bbb4ae470c26847",
+        "page": "",
+        "ui": "",
+        "name": "",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n        <Teleport v-if=\"mounted\" :to=\"target\">\n                <div :class=\"positionClass\" @click=\"toggle\" style=\"cursor: pointer;\">\n                            <v-icon aria-hidden=\"false\">{{icon}}</v-icon>\n                                    </div>\n                                        </Teleport>\n                                        </template>\n\n                                        <script>\n                                            export default {\n                                                    data() {           \n                                                                return {\n                                                                                mounted: false,\n                                                                                                target: \"\",\n                                                                                                                position: \"right\",\n                                                                                                                                icon: \"mdi-archive-arrow-down-outline\",\n                                                                                                                                                opened: false\n                                                                                                                                                            }\n                                                                                                                                                                    },\n                                                                                                                                                                            computed: {        \n                                                                                                                                                                                        positionClass: function () {\n                                                                                                                                                                                                        return this.position == \"left\" ? \"v-card-item__prepend\" : \"v-card-item__append\"\n                                                                                                                                                                                                                    },\n                                                                                                                                                                                                                                // Clé unique pour le localStorage basée sur le groupe\n                                                                                                                                                                                                                                            storageKey: function() {\n                                                                                                                                                                                                                                                            return `widget-state-${this.props.group}`\n                                                                                                                                                                                                                                                                        }\n                                                                                                                                                                                                                                                                                },\n                                                                                                                                                                                                                                                                                        mounted(){            \n                                                                                                                                                                                                                                                                                                    this.target = '#nrdb-ui-group-'+this.props.group+' .v-card-item'\n                                                                                                                                                                                                                                                                                                                \n                                                                                                                                                                                                                                                                                                                            // Restaurer l'état depuis le localStorage\n                                                                                                                                                                                                                                                                                                                                        const savedState = localStorage.getItem(this.storageKey)\n                                                                                                                                                                                                                                                                                                                                                    if (savedState !== null) {\n                                                                                                                                                                                                                                                                                                                                                                    this.opened = savedState === 'true'\n                                                                                                                                                                                                                                                                                                                                                                                    this.icon = this.opened \n                                                                                                                                                                                                                                                                                                                                                                                                        ? \"mdi-archive-arrow-up-outline\" \n                                                                                                                                                                                                                                                                                                                                                                                                                            : \"mdi-archive-arrow-down-outline\"\n                                                                                                                                                                                                                                                                                                                                                                                                                                        }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                    \n                                                                                                                                                                                                                                                                                                                                                                                                                                                                this.mounted = true            \n                                                                                                                                                                                                                                                                                                                                                                                                                                                                        },\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                methods: {\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            toggle(e) {\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            this.opened = !this.opened\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            this.icon = this.opened \n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ? \"mdi-archive-arrow-up-outline\" \n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    : \"mdi-archive-arrow-down-outline\"\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    \n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    // Sauvegarder l'état dans le localStorage\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    localStorage.setItem(this.storageKey, this.opened)\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            </script>\n\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            <style>\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                .hidden-template {\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        display: none !important;\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                .v-card:has(.mdi-archive-arrow-down-outline) .v-card-text{\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        display: none;\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            }\n                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            </style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 120,
+        "y": 45,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "bb892c6122646d5a",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "bcf3e7d763f01940",
+        "name": "Build cheap/expensive hour(15min-time) lists V4.1",
+        "func": "let raw = global.get('ZonneplanTijdsloten');\n\n// Controleer op minimale data\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({ fill: 'red', shape: 'ring', text: 'geen volledige kwartierdata (96 slots)' });\n    return null;\n}\n\n// OPLOSSING FOUT 2: Pak strikt de eerste 96 kwartieren (vandaag)\n// Mocht je data voor morgen willen berekenen, doe dat dan in een aparte flow.\nlet rawDataVandaag = raw.data.slice(0, 96);\n\nconst cheapCount = 4 * 4;        // 16 kwartieren (4 uur laden)\nconst expensiveMaxCount = 4;  //  max 16 kwartieren (4 uur ontladen)\nconst minSpread = 0.12;          // 8 cent boven cheap average\n\nfunction indexToTime(idx) {\n    // Zorgt dat index altijd binnen de 0-95 range van 1 dag blijft voor de tijdweergave\n    const localIdx = idx % 96; \n    const mins = localIdx * 15;\n    const h = Math.floor(mins / 60).toString().padStart(2, '0');\n    const m = (mins % 60).toString().padStart(2, '0');\n    return `${h}:${m}`;\n}\n\nlet kwartieren = rawDataVandaag.map((item, index) => ({\n    index,\n    tijd: indexToTime(index),\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no valid prices' });\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1)\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\nlet cheapQuarterTexts = cheapQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet expensiveQuarterTexts = expensiveQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet cheapSlotTexts = cheapSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\nlet expensiveSlotTexts = expensiveSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\n\nglobal.set('ZonneplanCheapHours', cheapQuarters);\nglobal.set('ZonneplanCheapSlots', cheapSlots);\nglobal.set('ZonneplanCheapSlotTexts', cheapSlotTexts);\nglobal.set('ZonneplanExpensiveHours', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlots', expensiveSlots);\nglobal.set('ZonneplanExpensiveSlotTexts', expensiveSlotTexts);\nglobal.set('ZonneplanCheapAvg', cheapAvg);\nglobal.set('ZonneplanDuursteUur', duursteTijd);\nglobal.set('ZonneplanDuurstePrijs', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvg', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowed', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapQuarterTexts,\n    cheapSlots,\n    cheapSlotTexts,\n    expensiveQuarters,\n    expensiveQuarterTexts,\n    expensiveSlots,\n    expensiveSlotTexts,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteIndex,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text: 'cheap slots: ' + cheapSlots.length + ' | duurste ' + duursteTijd + ' €' + duurstePrijs.toFixed(3) + ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 890,
+        "y": 1415,
+        "wires": [
+            [
+                "efd722fe4d5218e8"
+            ]
+        ]
+    },
+    {
+        "id": "2753d775050b1303",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "d": true,
+        "g": "2eea48640d03a5a0",
+        "name": "6h",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "00 06 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 220,
+        "y": 285,
+        "wires": [
+            [
+                "b7785627e099fcfc"
+            ]
+        ]
+    },
+    {
+        "id": "1a419d8dcff0429d",
+        "type": "subflow:89e4ba08d7637485",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "x": 935,
+        "y": 1455,
+        "wires": [
+            [
+                "efd722fe4d5218e8"
+            ]
+        ]
+    },
+    {
+        "id": "8d90f861f43eabe3",
+        "type": "http request",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "http request | Provide valid token",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "https://enever.nl/apiv3/stroomprijs_vandaag.php?token=YOUR_TOKEN&resolution=15&price=prijs,prijsZP",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 490,
+        "y": 240,
+        "wires": [
+            [
+                "6b70b68bfcdc6961"
+            ]
+        ]
+    },
+    {
+        "id": "5db99e4a99d4f1ba",
+        "type": "json",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Convert to json",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 2300,
+        "y": 285,
+        "wires": [
+            [
+                "ec0a817a5bbdbe2c"
+            ]
+        ]
+    },
+    {
+        "id": "60c18413fa16656d",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 36",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2440,
+        "y": 335,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "e8f5d2387aeb94a2",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "15:15h",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "15 15 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 1705,
+        "y": 285,
+        "wires": [
+            [
+                "f043dcc5a1aa1941"
+            ]
+        ]
+    },
+    {
+        "id": "2a19dbfd6bbebde7",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Global save Zonneplan_morgen",
+        "rules": [
+            {
+                "t": "set",
+                "p": "Zonneplan_morgen",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 2825,
+        "y": 275,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "133003894b38ca17",
+        "type": "file in",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "",
+        "filename": "/home/pi/prijs_morgen.txt",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 2095,
+        "y": 485,
+        "wires": [
+            [
+                "6f7c348b2bf5b6c0",
+                "5db99e4a99d4f1ba"
+            ]
+        ]
+    },
+    {
+        "id": "df67bb8671da78e5",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Reload ",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "20",
+        "topic": "",
+        "x": 1835,
+        "y": 445,
+        "wires": [
+            [
+                "133003894b38ca17"
+            ]
+        ]
+    },
+    {
+        "id": "6f7c348b2bf5b6c0",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 37",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2265,
+        "y": 480,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "709fefd4a3855425",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "1",
+        "payloadType": "num",
+        "x": 1825,
+        "y": 515,
+        "wires": [
+            [
+                "133003894b38ca17"
+            ]
+        ]
+    },
+    {
+        "id": "27bed3a1510cac67",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 39",
+        "active": false,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2710,
+        "y": 335,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "299e306d756b90c4",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 40",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2690,
+        "y": 395,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "8294c5bb45a03a53",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 41",
+        "active": true,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2700,
+        "y": 270,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "9e83b8f17faf5891",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 42",
+        "active": true,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "counter",
+        "x": 2175,
+        "y": 285,
+        "wires": [],
+        "l": false
+    },
+    {
+        "id": "762b49efa79cc222",
+        "type": "switch",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "valid?",
+        "property": "payload.code",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "5",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "6",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 2525,
+        "y": 285,
+        "wires": [
+            [
+                "27bed3a1510cac67",
+                "2a19dbfd6bbebde7",
+                "392a595c61d4b927",
+                "8294c5bb45a03a53"
+            ],
+            [
+                "299e306d756b90c4"
+            ]
+        ]
+    },
+    {
+        "id": "f7b64f8720bf790c",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "clear graph",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "02 00 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "null",
+        "payloadType": "str",
+        "x": 2320,
+        "y": 195,
+        "wires": [
+            [
+                "7d5c645c367d29e2",
+                "392a595c61d4b927",
+                "2a19dbfd6bbebde7"
+            ]
+        ]
+    },
+    {
+        "id": "392a595c61d4b927",
+        "type": "file",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "",
+        "filename": "/home/pi/prijs_morgen.txt",
+        "filenameType": "str",
+        "appendNewline": false,
+        "createDir": true,
+        "overwriteFile": "true",
+        "encoding": "none",
+        "x": 2805,
+        "y": 335,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6998cff03e190374",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Reload",
+        "info": "",
+        "x": 1790,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "2257436e30f9afe7",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Storage",
+        "info": "",
+        "x": 2915,
+        "y": 335,
+        "wires": []
+    },
+    {
+        "id": "fa0648fbe1817e89",
+        "type": "http request",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "http request tomorrow | Provide valid token",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "https://enever.nl/apiv3/stroomprijs_morgen.php?token=YOUR_TOKEN&resolution=15&price=prijs,prijsZP",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1945,
+        "y": 225,
+        "wires": [
+            [
+                "199072759cb0d64b"
+            ]
+        ]
+    },
+    {
+        "id": "c10b9b33134cea80",
+        "type": "inject",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "15 min",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "900",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "60",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 1845,
+        "y": 600,
+        "wires": [
+            [
+                "a412c85e10a9a61f",
+                "baf76a97278861e1"
+            ]
+        ]
+    },
+    {
+        "id": "8e1d9ae7e0b77e44",
+        "type": "ui-chart",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "group": "5bbb4ae470c26847",
+        "name": "zonneplan price chart",
+        "label": "",
+        "order": 21,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "timestamp",
+        "xAxisPropertyType": "msg",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "{HH}:{mm}",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": "2",
+        "showLegend": true,
+        "removeOlder": "2",
+        "removeOlderUnit": "86400",
+        "removeOlderPoints": "1000",
+        "colors": [
+            "#0095ff",
+            "#ff0000",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": false,
+        "gridColor": [
+            "#5b2067"
+        ],
+        "gridColorDefault": false,
+        "width": "10",
+        "height": "5",
+        "className": "",
+        "interpolation": "step",
+        "x": 2405,
+        "y": 600,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "a412c85e10a9a61f",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Prep graph 15min db2 timestamp",
+        "func": "var zonneplanObject = global.get(\"Zonneplan_morgen\") || {};\nvar invoerData = zonneplanObject.data || [];\nvar chartData = [];\n\nvar nu = new Date();\nnu.setSeconds(0, 0);\nnu.setMinutes(Math.floor(nu.getMinutes() / 15) * 15);\nvar huidigKwartier = nu.getTime();\n\nvar huidigePrijs = null;\nvar minPrijs = Infinity;\nvar maxPrijs = -Infinity;\n\n// 1. Loop door de data en verzamel alle beschikbare tijdsloten (tot 48 uur)\nfor (var i = 0; i < invoerData.length; i++) {\n    var item = invoerData[i];\n    if (!item) continue;\n    \n    var datum = new Date(item.datum);\n    datum.setSeconds(0, 0);\n    var timestamp = datum.getTime(); \n\n    var prijs = Number(item.prijs);\n    var prijsZP = Number(item.prijsZP);\n\n    if (!isNaN(prijs)) {\n        chartData.push({ timestamp: timestamp, prijs: prijs, topic: \"Price\" });\n        minPrijs = Math.min(minPrijs, prijs);\n        maxPrijs = Math.max(maxPrijs, prijs);\n    }\n    if (!isNaN(prijsZP)) {\n        chartData.push({ timestamp: timestamp, prijs: prijsZP, topic: \"Price All in\" });\n        minPrijs = Math.min(minPrijs, prijsZP);\n        maxPrijs = Math.max(maxPrijs, prijsZP);\n    }\n}\n\n\n// 3. Sorteer alle data netjes chronologisch van oud naar nieuw\nchartData.sort(function(a, b) { return a.timestamp - b.timestamp; });\n\n// 4. Maak de grafiek geforceerd leeg via de officiële Dashboard 2 methode\nnode.send({ payload: [] }); \n\n// 5. Schiet de 48-uurs data er gecontroleerd achteraan\n// Een kleine timeout geeft eCharts de ademruimte om de 'clear' te verwerken\nsetTimeout(function() {\n    chartData.forEach(function(punt) {\n        node.send({\n            topic: punt.topic,         // De naam van de lijn\n            payload: punt.prijs,       // De Y-waarde\n            timestamp: punt.timestamp  // De X-waarde\n        });\n    });\n}, 80);\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 2135,
+        "y": 600,
+        "wires": [
+            [
+                "8e1d9ae7e0b77e44"
+            ]
+        ]
+    },
+    {
+        "id": "18d981ae1c94758d",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 20,
+        "width": 0,
+        "height": 0,
+        "name": "Tomorrow",
+        "label": "Tomorrow:",
+        "format": "{{msg.payload}}",
+        "layout": "row-left",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#ffffff",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1245,
+        "y": 1110,
+        "wires": []
+    },
+    {
+        "id": "e08fb4ed3dc0f0ba",
+        "type": "api-current-state",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "server": "6ad6bd245c78b95a",
+        "version": 3,
+        "outputs": 1,
+        "halt_if": "",
+        "halt_if_type": "str",
+        "halt_if_compare": "is",
+        "entity_id": "sensor.energy_production_today_remaining_2",
+        "state_type": "str",
+        "blockInputOverrides": true,
+        "outputProperties": [
+            {
+                "property": "payload",
+                "propertyType": "msg",
+                "value": "string",
+                "valueType": "entityState"
+            },
+            {
+                "property": "data",
+                "propertyType": "msg",
+                "value": "",
+                "valueType": "entity"
+            }
+        ],
+        "for": "0",
+        "forType": "num",
+        "forUnits": "minutes",
+        "override_topic": false,
+        "state_location": "payload",
+        "override_payload": "msg",
+        "entity_location": "data",
+        "override_data": "msg",
+        "x": 580,
+        "y": 1860,
+        "wires": [
+            [
+                "168eb5ddb0317485"
+            ]
+        ]
+    },
+    {
+        "id": "168eb5ddb0317485",
+        "type": "subflow:3f235640b7cb44a9",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "",
+        "x": 895,
+        "y": 1860,
+        "wires": [
+            [
+                "60915c50dbc8ca36",
+                "0510e62e3a3ba5eb",
+                "83256e434254d83b"
+            ]
+        ]
+    },
+    {
+        "id": "60915c50dbc8ca36",
+        "type": "ui_text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "78f49ffbd11e559b",
+        "order": 10,
+        "width": 6,
+        "height": 1,
+        "name": "Est today ",
+        "label": "Remaining today ",
+        "format": "{{msg.payload}} kWh",
+        "layout": "row-spread",
+        "className": "",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#a8a8a8",
+        "x": 1075,
+        "y": 1860,
+        "wires": []
+    },
+    {
+        "id": "0510e62e3a3ba5eb",
+        "type": "template",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "Add Suffix",
+        "field": "payload",
+        "fieldType": "msg",
+        "format": "html",
+        "syntax": "mustache",
+        "template": "{{ payload }} kWh\n",
+        "output": "str",
+        "x": 1180,
+        "y": 1860,
+        "wires": [
+            [
+                "5fbd6d89496ce1de"
+            ]
+        ],
+        "l": false
+    },
+    {
+        "id": "5fbd6d89496ce1de",
+        "type": "ui-text",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "group": "5bbb4ae470c26847",
+        "order": 2,
+        "width": "12",
+        "height": "1",
+        "name": "Remaining today",
+        "label": "PV Remaining today",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "16",
+        "color": "#c0bfbc",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1295,
+        "y": 1860,
+        "wires": []
+    },
+    {
+        "id": "83256e434254d83b",
+        "type": "change",
+        "z": "0b340730f9019cb7",
+        "g": "bcf3e7d763f01940",
+        "name": "set EstimatedToday",
+        "rules": [
+            {
+                "t": "set",
+                "p": "EstimatedToday",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1050,
+        "y": 1800,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "baf76a97278861e1",
+        "type": "function",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "Build cheap/expensive hour(15min-time) lists V4.3",
+        "func": "let raw = global.get('Zonneplan_morgen');\n\n// Controleer op minimale data\nif (!raw || !raw.data || !Array.isArray(raw.data) || raw.data.length < 96) {\n    node.status({ fill: 'red', shape: 'ring', text: 'geen volledige kwartierdata (96 slots)' });\n    return null;\n}\n\n// OPLOSSING FOUT 2: Pak strikt de eerste 96 kwartieren (vandaag)\n// Mocht je data voor morgen willen berekenen, doe dat dan in een aparte flow.\nlet rawDataVandaag = raw.data.slice(0, 96);\n\n//env.get(\"cheapBlocks\");\n//env.get(\"expensiveBlocks\");\n//env.get(\"priceDifference\");\n\nconst cheapCount = global.get(\"cheapBlocks\") || env.get(\"cheapBlocks\");        // 16 kwartieren (4 uur laden)\nconst expensiveMaxCount = global.get(\"expensiveBlocks\") || env.get(\"expensiveBlocks\");  //  max 16 kwartieren (4 uur ontladen)\nconst minSpread = (global.get(\"priceDifference\") || env.get(\"priceDifference\")) / 100  ;       // 8 cent boven cheap average\nnode.warn(\"minSpread = \" + minSpread);\n\nglobal.set(\"cheapBlocks\", cheapCount);\nglobal.set(\"expensiveBlocks\", expensiveMaxCount);\nglobal.set(\"priceDifference\", minSpread * 100);\n\n\n\nfunction indexToTime(idx) {\n    // Zorgt dat index altijd binnen de 0-95 range van 1 dag blijft voor de tijdweergave\n    const localIdx = idx % 96; \n    const mins = localIdx * 15;\n    const h = Math.floor(mins / 60).toString().padStart(2, '0');\n    const m = (mins % 60).toString().padStart(2, '0');\n    return `${h}:${m}`;\n}\n\nlet kwartieren = rawDataVandaag.map((item, index) => ({\n    index,\n    tijd: indexToTime(index),\n    prijs: Number(item.prijsZP)\n})).filter(x => !isNaN(x.prijs));\n\nif (kwartieren.length === 0) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no valid prices' });\n    return null;\n}\n\nlet goedkoopstePrijs = Math.min(...kwartieren.map(x => x.prijs));\n\nlet cheapQuarters = [...kwartieren]\n    .sort((a, b) => a.prijs - b.prijs)\n    .slice(0, cheapCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nlet cheapPrices = kwartieren\n    .filter(x => cheapQuarters.includes(x.index))\n    .map(x => x.prijs);\n\nlet cheapAvg = cheapPrices.length\n    ? cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length\n    : goedkoopstePrijs;\n\nlet duurste = [...kwartieren].sort((a, b) => b.prijs - a.prijs)[0];\nlet duursteIndex = duurste.index;\nlet duursteTijd = duurste.tijd;\nlet duurstePrijs = duurste.prijs;\nlet spreadDuursteVsCheapAvg = duurstePrijs - cheapAvg;\nlet spreadDuursteVsGoedkoopste = duurstePrijs - goedkoopstePrijs;\nlet dischargeAllowed = spreadDuursteVsCheapAvg >= minSpread;\n\nlet expensiveQuarters = [...kwartieren]\n    .filter(x => x.prijs >= (cheapAvg + minSpread))\n    .sort((a, b) => b.prijs - a.prijs)\n    .slice(0, expensiveMaxCount)\n    .sort((a, b) => a.index - b.index)\n    .map(x => x.index);\n\nfunction mergeQuartersToSlots(quarterIndexes) {\n    if (!quarterIndexes.length) return [];\n\n    let slots = [];\n    let startIdx = quarterIndexes[0];\n    let endIdx = quarterIndexes[0];\n\n    for (let i = 1; i < quarterIndexes.length; i++) {\n        if (quarterIndexes[i] === endIdx + 1) {\n            endIdx = quarterIndexes[i];\n        } else {\n            slots.push({\n                starttijd: indexToTime(startIdx),\n                eindtijd: indexToTime(endIdx + 1)\n            });\n            startIdx = quarterIndexes[i];\n            endIdx = quarterIndexes[i];\n        }\n    }\n\n    slots.push({\n        starttijd: indexToTime(startIdx),\n        eindtijd: indexToTime(endIdx + 1)\n    });\n\n    return slots;\n}\n\nlet cheapSlots = mergeQuartersToSlots(cheapQuarters);\nlet expensiveSlots = mergeQuartersToSlots(expensiveQuarters);\n\nlet cheapQuarterTexts = cheapQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet expensiveQuarterTexts = expensiveQuarters.map(i => kwartieren.find(x => x.index === i)?.tijd).filter(Boolean);\nlet cheapSlotTexts = cheapSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\nlet expensiveSlotTexts = expensiveSlots.map(slot => `${slot.starttijd} - ${slot.eindtijd}`);\n\nglobal.set('ZonneplanCheapHoursMorgen', cheapQuarters);\nglobal.set('ZonneplanCheapSlotsMorgen', cheapSlots);\nglobal.set('ZonneplanCheapSlotMorgen', cheapSlotTexts);\nglobal.set('ZonneplanExpensiveHoursMorgen', expensiveQuarters);\nglobal.set('ZonneplanExpensiveSlotsMorgen', expensiveSlots);\nglobal.set('ZonneplanExpensiveSlotMorgen', expensiveSlotTexts);\nglobal.set('ZonneplanCheapAvgMorgen', cheapAvg);\nglobal.set('ZonneplanDuursteUurMorgen', duursteTijd);\nglobal.set('ZonneplanDuurstePrijsMorgen', duurstePrijs);\nglobal.set('ZonneplanSpreadDuursteVsCheapAvgMorgen', spreadDuursteVsCheapAvg);\nglobal.set('ZonneplanDischargeAllowedMorgen', dischargeAllowed);\n\nmsg.payload = {\n    cheapQuarters,\n    cheapQuarterTexts,\n    cheapSlots,\n    cheapSlotTexts,\n    expensiveQuarters,\n    expensiveQuarterTexts,\n    expensiveSlots,\n    expensiveSlotTexts,\n    goedkoopstePrijs,\n    cheapAvg,\n    duursteIndex,\n    duursteTijd,\n    duurstePrijs,\n    spreadDuursteVsCheapAvg,\n    spreadDuursteVsGoedkoopste,\n    dischargeAllowed\n};\n\nnode.status({\n    fill: dischargeAllowed ? 'green' : 'yellow',\n    shape: 'dot',\n    text: 'cheap slots: ' + cheapSlots.length + ' | duurste ' + duursteTijd + ' €' + duurstePrijs.toFixed(3) + ' spread ' + spreadDuursteVsCheapAvg.toFixed(3)\n});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 2140,
+        "y": 645,
+        "wires": [
+            [
+                "b017aaba5c969af4"
+            ]
+        ]
+    },
+    {
+        "id": "b017aaba5c969af4",
+        "type": "debug",
+        "z": "0b340730f9019cb7",
+        "g": "9557a7d90c048ee9",
+        "name": "debug 90",
+        "active": false,
+        "tosidebar": false,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 2430,
+        "y": 645,
+        "wires": []
+    },
+    {
+        "id": "dbc8b92cdda20ace",
+        "type": "comment",
+        "z": "0b340730f9019cb7",
+        "g": "2eea48640d03a5a0",
+        "name": "Version 2.0.6",
+        "info": "0.01 initial version (obtaine a token at enever.nl)\n0.02 improved save to file\n0.03 added Forecast price info\n1.11 added the missing HA solar Forecast , dashboard2.0 support, 15min price zonneplan\n1.12 changed interpolation to step\n2.0  cleanup\n2.0.2 Added tomorrow graph\n2.0.5 Added est remaining solar HA\n2.0.6 moved tomorrow graph to marstek",
+        "x": 1405,
+        "y": 210,
+        "wires": []
+    },
+    {
+        "id": "9c0204ff4459d289",
+        "type": "ui_spacer",
+        "z": "0b340730f9019cb7",
+        "name": "spacer",
+        "group": "78f49ffbd11e559b",
+        "order": 6,
+        "width": "6",
+        "height": "1"
+    },
+    {
+        "id": "78f49ffbd11e559b",
+        "type": "ui_group",
+        "name": "Forecast",
+        "tab": "cccf47e4.857ec8",
+        "order": 2,
+        "disp": true,
+        "width": 6,
+        "collapse": true,
+        "className": ""
+    },
+    {
+        "id": "6ad6bd245c78b95a",
+        "type": "server",
+        "name": "Home Assistant",
+        "version": 6,
+        "addon": false,
+        "rejectUnauthorizedCerts": true,
+        "ha_boolean": [
+            "y",
+            "yes",
+            "true",
+            "on",
+            "home",
+            "open"
+        ],
+        "connectionDelay": true,
+        "cacheJson": true,
+        "heartbeat": false,
+        "heartbeatInterval": 30,
+        "areaSelector": "friendlyName",
+        "deviceSelector": "friendlyName",
+        "entitySelector": "friendlyName",
+        "statusSeparator": ": ",
+        "statusYear": "hidden",
+        "statusMonth": "short",
+        "statusDay": "numeric",
+        "statusHourCycle": "default",
+        "statusTimeFormat": "h:m",
+        "enableGlobalContextStore": false
+    },
+    {
+        "id": "5bbb4ae470c26847",
+        "type": "ui-group",
+        "name": "Engine",
+        "page": "af2240e5c72311cb",
+        "width": "10",
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "ed65cae6cca93de9",
+        "type": "ui-base",
+        "name": "UI 2.0",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-form",
+            "ui-text-input",
+            "ui-number-input",
+            "ui-file-input",
+            "ui-button",
+            "ui-button-group",
+            "ui-dropdown",
+            "ui-radio-group",
+            "ui-slider",
+            "ui-switch",
+            "ui-text",
+            "ui-table",
+            "ui-chart",
+            "ui-gauge",
+            "ui-notification",
+            "ui-audio",
+            "ui-markdown",
+            "ui-template",
+            "ui-control",
+            "ui-progress",
+            "ui-iframe",
+            "ui-led"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": "3",
+        "showDisconnectNotification": true,
+        "allowInstall": true
+    },
+    {
+        "id": "cccf47e4.857ec8",
+        "type": "ui_tab",
+        "name": "Energy",
+        "icon": "battery_charging_60",
+        "order": 2,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "af2240e5c72311cb",
+        "type": "ui-page",
+        "name": "Energy 2.0",
+        "ui": "ed65cae6cca93de9",
+        "path": "/energy/",
+        "icon": "battery_charging_60",
+        "layout": "grid",
+        "theme": "66d991c71fbeaf8c",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "10"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "10"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "12"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 2,
+        "className": "/* Stop groups being clamped to three wide on mobile*/ @media only screen and (max-width: 576px) {      /* Fixed layout */     .nrdb-layout--flex {           --layout-columns: 6 !important;       }     /* Grid layout */     .nrdb-layout--grid {           --layout-columns: 6 !important;       }   }",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "66d991c71fbeaf8c",
+        "type": "ui-theme",
+        "name": "Hans Theme",
+        "colors": {
+            "surface": "#097479",
+            "primary": "#26a269",
+            "bgPage": "#000008",
+            "groupBg": "#10220c",
+            "groupOutline": "#3d3846"
+        },
+        "sizes": {
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px",
+            "density": "comfortable"
+        }
+    },
+    {
+        "id": "f789b5c43abdd9db",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6",
+            "node-red-contrib-home-assistant-websocket": "0.83.0",
+            "node-red-contrib-boolean-logic-ultimate": "1.2.20",
+            "@flowfuse/node-red-dashboard": "1.36.1"
+        }
+    }
+]
