@@ -2,7 +2,7 @@
 ![Force Mode](https://img.shields.io/badge/-Force%20Mode-red)
 ![Schedule Mode](https://img.shields.io/badge/-Schedule-blue)
 ![Battery Tools](https://img.shields.io/badge/-Battery%20Tools-green) 
-![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange)
+![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange) Build in [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/)
 
 
 # Marstek Venus EMS
