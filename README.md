@@ -3,11 +3,11 @@
 ![Schedule Mode](https://img.shields.io/badge/-Schedule-blue)
 ![Battery Tools](https://img.shields.io/badge/-Battery%20Tools-green) 
 ![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange)
-[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/user-guide/)
+
 
 # Marstek Venus EMS
 
-Node-RED dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. It's possible to use it together or integrate it with Domoticz or Home assistant or other.
+[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/) dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. It's possible to use it together or integrate it with Domoticz or Home assistant or other.
 
 <table>
   <tr>
