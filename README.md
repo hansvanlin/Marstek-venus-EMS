@@ -114,7 +114,7 @@ Requirements\
 
 1. Install Node-RED
    
-   see: [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/getting-started/)
+   See the Getting Started @  [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/getting-started/)
 
 3. Open the Node-RED workspace
    http://localhost:1880
