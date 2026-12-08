@@ -1,15 +1,18 @@
 [![Release](https://img.shields.io/github/v/release/hansvanlin/Marstek-venus-EMS?label=)](https://github.com/hansvanlin/Marstek-venus-EMS/releases/latest)
-![Force Mode](https://img.shields.io/badge/-Force%20Mode-red)
-![Schedule Mode](https://img.shields.io/badge/-Schedule-blue)
+![Force Mode](https://img.shields.io/badge/-Force%20Mode-pink)
+![Schedule Mode](https://img.shields.io/badge/-Schedule-lightblue)
 ![Battery Tools](https://img.shields.io/badge/-Battery%20Tools-green) 
 ![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange)
+
 
 Build in [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/)
 
 
 # Marstek Venus EMS
 
-[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/) dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. It's possible to use it together or integrate it with Domoticz or Home assistant or other.
+[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/) dashboard and Modbus TCP control flow for local control of the Marstek Venus A and compatible Marstek Venus batteries (eg. Venus D and E V3.0). Supports schedule control, charging, discharging, Dynamic price control and automation without relying on the cloud. 
+It's possible to use it together or integrate it with [![Domoticz](https://img.shields.io/badge/-Domoticz-blue)](https://www.domoticz.com) and [![Home assistant](https://img.shields.io/badge/-Home%20assistant-lightblue)](https://www.home-assistant.io) or other.
+
 
 <table>
   <tr>
