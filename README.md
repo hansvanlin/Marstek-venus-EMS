@@ -126,7 +126,7 @@ Requirements\
 
 4. Install the missing nodes
    Not every node is included by default in Node-RED.
-   The flow makes use of the "node-red-contrib-modbus" nodes.
+   The flow makes use of the "node-red-contrib-modbus" nodes, see:  [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://flows.nodered.org/node/node-red-contrib-modbus).
    Adapt the marstek Ip number to your "your Ip number" with port ":502"
 
 5. Import the flow files
