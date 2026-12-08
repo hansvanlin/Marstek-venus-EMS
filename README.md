@@ -1,7 +1,9 @@
 [![Release](https://img.shields.io/github/v/release/hansvanlin/Marstek-venus-EMS?label=)](https://github.com/hansvanlin/Marstek-venus-EMS/releases/latest)
 ![Force Mode](https://img.shields.io/badge/-Force%20Mode-red)
 ![Schedule Mode](https://img.shields.io/badge/-Schedule-blue)
-![Battery Tools](https://img.shields.io/badge/-Battery%20Tools-green)![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange)
+![Battery Tools](https://img.shields.io/badge/-Battery%20Tools-green) 
+![Smart Read/Write](https://img.shields.io/badge/-Smart%20Read/Write-orange)
+[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/user-guide/)
 
 # Marstek Venus EMS
 
@@ -111,7 +113,7 @@ Requirements\
 ## 🏗️ How to Install:
 
 1. Install Node-RED
-   https://nodered.org/docs/getting-started/
+   see: [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)]([https://nodered.org/docs/user-guide/](https://nodered.org/docs/getting-started/)) 
 
 2. Open the Node-RED workspace
    http://localhost:1880
@@ -357,6 +359,7 @@ Check the cell voltages
 enable following part in node-red settings.js
 More info see:  https://nodered.org/docs/user-guide/context
 
+[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)]([https://nodered.org/docs/user-guide/](https://nodered.org/docs/user-guide/context))
 
 <img width="225" height="107" alt="image" src="https://github.com/user-attachments/assets/2a50336b-ec50-4bb3-9a95-b17cda1407bf" />
 
