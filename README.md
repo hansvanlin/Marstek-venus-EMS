@@ -108,13 +108,13 @@ https://github.com/hansvanlin/SMA-Tripower-5.0---Active-Power-Control
 
 ## ▶️ Quick start
 Requirements\
-•[![Raspberry pi](https://img.shields.io/badge/-Raspberry%20pi-lightgreen)](https://www.raspberrypi.com/software/) or other small pc \
-•Optional [![Domoticz](https://img.shields.io/badge/-Domoticz-blue)](https://www.domoticz.com) or [![Home assistant](https://img.shields.io/badge/-Home%20assistant-lightblue)](https://www.home-assistant.io) installed\
-•Node-red\
-•node: node-red-contrib-modbus\
-•Imported flows\
-•Local network connection\
-•Battery with P1 meter
+• [![Raspberry pi](https://img.shields.io/badge/-Raspberry%20pi-lightgreen)](https://www.raspberrypi.com/software/) or other small pc \
+• Optional [![Domoticz](https://img.shields.io/badge/-Domoticz-blue)](https://www.domoticz.com) or [![Home assistant](https://img.shields.io/badge/-Home%20assistant-lightblue)](https://www.home-assistant.io) installed\
+• Node-red\
+• node: node-red-contrib-modbus\
+• Imported flows\
+• Local network connection\
+• Battery with P1 meter
 
 ## 🏗️ How to Install:
 
