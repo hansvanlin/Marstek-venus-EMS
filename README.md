@@ -113,30 +113,31 @@ Requirements\
 ## 🏗️ How to Install:
 
 1. Install Node-RED
+2. 
    see: [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/getting-started/)
 
-2. Open the Node-RED workspace
+3. Open the Node-RED workspace
    http://localhost:1880
 
-3. Install the missing nodes
+4. Install the missing nodes
    Not every node is included by default in Node-RED.
    The flow makes use of the "node-red-contrib-modbus" nodes.
    Adapt the marstek Ip number to your "your Ip number" with port ":502"
 
-4. Import the flow files
+5. Import the flow files
 
    * Import the Zonneplan JSON file
    * Import the Marstek JSON file
    * Import the Battery tooling JSON file
 
-5. Deploy the flows
+6. Deploy the flows
 
-6. Configure the Modbus nodes
+7. Configure the Modbus nodes
 
    * Set the correct IP address
    * Use port `502`
 
-7. Open the dashboard UI
+8. Open the dashboard UI
    http://localhost:1880/ui or http://localhost:1880/dashboard  (for dashboard2.0)
 
 
