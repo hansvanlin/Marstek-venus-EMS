@@ -51,6 +51,9 @@ It's possible to use it together or integrate it with [![Domoticz](https://img.s
 
 Multi-battery support: Tested with up to 3 Marstek batteries. The modular Node-RED architecture can potentially support additional batteries by duplicating the corresponding Modbus and control branches. Configurations with more than 3 batteries have not yet been tested.
 
+<img width="500" alt="image" src="https://github.com/user-attachments/assets/01040a8d-65e8-453a-a692-12febb5c4f76" />
+
+
 ## Why this project?
 Unlike many Modbus implementations that continuously write individual control registers, this project uses the Marstek internal schedule registers (43100–43104) to control battery behaviour.\
 \
