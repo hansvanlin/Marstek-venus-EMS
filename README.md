@@ -357,10 +357,8 @@ Check the cell voltages
 
 
 **Tip**: if you don't want to loose graph data,
-enable following part in node-red settings.js
-More info see:  https://nodered.org/docs/user-guide/context
-
-[![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/user-guide/context)
+enable following part in node-red settings.js\
+More info see:  [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](https://nodered.org/docs/user-guide/context)
 
 <img width="225" height="107" alt="image" src="https://github.com/user-attachments/assets/2a50336b-ec50-4bb3-9a95-b17cda1407bf" />
 
