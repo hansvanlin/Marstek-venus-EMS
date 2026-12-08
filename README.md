@@ -408,6 +408,7 @@ Easy to adapt with your input via global.get values;
 Want a different page opened or link. Search in the template code for "link" and change the red part:
 
 <img width="300" alt="image" src="https://github.com/user-attachments/assets/cb3f723d-3f46-4f6f-9415-1a770089e1fe" />
+In this case a click on the solar circle opens Domoticz log of SMS inverter.
 
 
 
