@@ -395,6 +395,7 @@ More info see:  [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](http
 <img width="225" alt="Screenshot_20261118_160444_Firefox" src="https://github.com/user-attachments/assets/24aa01a3-f796-4ad3-b61f-3c04c4afc2b7" />
 
 <img width="225" alt="Screenshot_20261118_142208_Firefox" src="https://github.com/user-attachments/assets/dd3476fc-1183-4843-b5c1-8e30004dec59" />
+
 Click on the circles to open links or settings.
 
 Animated heating/cooling circles (red/blue).
