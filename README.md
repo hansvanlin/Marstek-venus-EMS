@@ -414,6 +414,7 @@ Want a different page opened or link. Search in the template code for "link" and
 
 <img width="300" alt="image" src="https://github.com/user-attachments/assets/cb3f723d-3f46-4f6f-9415-1a770089e1fe" />
 
+Do not change the other parts of the line this is used to retrieve the system ip number and can change if you are at different location. 
 In this case a click on the solar circle opens Domoticz log of the SMA-tripower inverter.\
 See the Video Impression below.
 
