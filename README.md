@@ -427,6 +427,7 @@ See the Video Impression below.
 
 <img width="125"  alt="Screenshot_20261204_164653_Gallery" src="https://github.com/user-attachments/assets/e4ebfde8-9d02-402d-9f7b-a7e1c8748eba" />
 
+Click on the card sections to open corresponding settings.
 
 
 
