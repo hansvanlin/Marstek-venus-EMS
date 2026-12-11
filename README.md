@@ -277,8 +277,9 @@ Notes:
 <img width="400" alt="image" src="https://github.com/user-attachments/assets/836a7425-5804-4e57-9bb6-879919c09fe0" />
 
 ### **Modbus configuration**
-Set IP adress and port number. (double click on the node).\
-<img width="200"  alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" 
+Set IP adress and port number. (double click on the node).
+\
+<img width="200" alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" >
 
 ### Modbus " still alive " and scheduled auto reset/reboot function:
 
