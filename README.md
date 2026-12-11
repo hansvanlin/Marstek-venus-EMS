@@ -284,22 +284,7 @@ Notes:
 
 ### **Modbus configuration**
 Set IP adress and port number. (double click on the node).\
-<img width="200"  alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" />
-
-
-
-### **Price Based Mode ON** :
-Charge or buy during cheap hours and sell for eg 1hour at expensive hour (Configurable in Engine tab):
-
-<img width="225" alt="image" src="https://github.com/user-attachments/assets/8438cebe-8c2a-42a3-9ae2-58ddfa2bed98" /> <img width="225" alt="image" src="https://github.com/user-attachments/assets/09b56729-5bfa-4875-b76b-3709686c7288" />
-
-
-
-### **Do Not Sell switched ON:**
-
-Or set expensive hours to 0 \
-<img width="225"  alt="image" src="https://github.com/user-attachments/assets/b956c568-814f-4769-87fa-51bb5d43dc5c" /> <img width="225"  alt="image" src="https://github.com/user-attachments/assets/fe6dd72f-e80d-48f6-aee0-56dcb3ee83e9" /> 
-
+<img width="200"  alt="Screenshot_20260605_040708_Firefox" src="https://github.com/user-attachments/assets/2b5c5ed9-45fd-4cd8-8ff1-14a6562fc73c" 
 
 ### Modbus " still alive " and scheduled auto reset/reboot function:
 
