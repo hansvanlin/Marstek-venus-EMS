@@ -334,14 +334,6 @@ Check the cell voltages
 
 ![alt text](images/tools.png)
 
-## **Dashboard 2.0 support:**
-
-
-<img width="225"  alt="image" src="https://github.com/user-attachments/assets/1316f3b5-6cbe-48eb-b4c4-6d7386f5f60e" />
-
-<img width="217"  alt="image" src="https://github.com/user-attachments/assets/a61eb0ef-cd55-45fa-a9b2-711cf6146e87" />
-
-
 
 ## **Status Card:** (with dynamic colors)
 
