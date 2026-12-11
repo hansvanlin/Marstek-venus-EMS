@@ -301,14 +301,6 @@ Or set expensive hours to 0 \
 <img width="225"  alt="image" src="https://github.com/user-attachments/assets/b956c568-814f-4769-87fa-51bb5d43dc5c" /> <img width="225"  alt="image" src="https://github.com/user-attachments/assets/fe6dd72f-e80d-48f6-aee0-56dcb3ee83e9" /> 
 
 
-### **Dynamic price control**
-
-<img width="225" alt="image" src="https://github.com/user-attachments/assets/8d653d82-5613-4f3e-9d9b-b908ac99bd89" />
-
-
-
-
-
 ### "Schedule Mode" Pulldown menu items:
 
 ![alt text](images/image-1.png)
