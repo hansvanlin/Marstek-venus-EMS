@@ -59,7 +59,7 @@ Multi-battery support: Tested with up to 3 Marstek batteries. The modular Node-R
 \
 **Multi-battery** — up to 3 Venus batteries switched simultaneously
 \
-**No cloud, no dependency** — battery keeps following the last-applied schedule.
+**No cloud, no dependency** — battery keeps  the last-applied setting.
 \
 **Mature price engine** — 15-min day-ahead optimization with tomorrow-preview
 \
