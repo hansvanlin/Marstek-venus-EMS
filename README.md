@@ -153,7 +153,7 @@ Requirements\
 
 
 
-## 💡 **Write Schedule Method:**
+## 💡 **Schedule-Register-Control:**
 Marstek Mode Controller Schedule Registers
 \
 The Mode Controller creates and activates a schedule by writing the following Modbus registers.
@@ -216,7 +216,7 @@ It's also possible to use the more common method via Force mode.
 
 ## ℹ️ **Rationale: Control Methods**
 
-### Schedule Control (Recommended)
+### Schedule-Register-Control
 
 Uses the internal schedule registers:
 
