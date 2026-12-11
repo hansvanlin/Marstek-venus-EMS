@@ -33,19 +33,13 @@ It's possible to use it together or integrate it with [![Domoticz](https://img.s
 * Support for up to 3 Venus batteries
 * Charge / Discharge / PV charging modes
 * AntiFeed mode
-* Dynamic electricity price control
-* Day-ahead price analysis
-* Temperature monitoring
-* Marstek Schedule-based battery control, settings applied via mod-bus
-* Force mode control
 * Direct Modbus register access
 * Battery diagnostics and tooling
 * Optional SMA Tripower integration (dynamic export limiting and   power control)
 * Node-RED Dashboard UI (soon deprecated)
-* Node-red Dashboard 2.0 support
-* New Dashboard 2.0 Status, Price, Battery and many more Cards
+* Node-red Dashboard 2.0 control and Cards
 * 15min time interval price control configurable on engine tab
-* Tomorrow graph with engine settings applied (available in the afternoon)
+* Tomorrow graph with engine settings applied 
 * Schedule-Register-Control via modbus
 * Strategy Decision Card: Shows the various modes eg Charge from grid or Charge PV or hold (price based mode)
 
