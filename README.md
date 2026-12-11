@@ -36,7 +36,6 @@ It's possible to use it together or integrate it with [![Domoticz](https://img.s
 * Direct Modbus register access
 * Battery diagnostics and tooling
 * Optional SMA Tripower integration (dynamic export limiting and   power control)
-* Node-RED Dashboard UI (soon deprecated)
 * Node-red Dashboard 2.0 control and Cards
 * 15min time interval price control configurable on engine tab
 * Tomorrow graph with engine settings applied 
