@@ -56,8 +56,11 @@ Multi-battery support: Tested with up to 3 Marstek batteries. The modular Node-R
 
 ## Why this project?
 **Native schedule-register control** — writes behavior to the battery's own schedule registers (43100–43104) instead of continuously forcing setpoints, so it keeps working even when Node-RED or your Pi reboots or goes offline
+\
 **Multi-battery** — up to 3 Venus batteries switched simultaneously
+\
 **No cloud, no dependency** — battery keeps following the last-applied schedule.
+\
 **Mature price engine** — 15-min day-ahead optimization with tomorrow-preview
 \
 Benefits:
