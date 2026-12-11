@@ -63,13 +63,14 @@ Multi-battery support: Tested with up to 3 Marstek batteries. The modular Node-R
 \
 **Mature price engine** — 15-min day-ahead optimization with tomorrow-preview
 \
+\
 Benefits:
 * Faster communication
 * More reliable operation
 * Simultaneous switching of multiple batteries
 * No need to manually enable/disable RS485 mode
 * Reduced dependency on firmware-specific behaviour
-From version 0.1.7 onwards, schedule control is the recommended and default control method.
+From version 0.1.7 onwards, Schedule-Register-Control is the recommended and default control method.
 
 
 ## Dashboard
