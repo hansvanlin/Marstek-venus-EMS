@@ -359,7 +359,9 @@ More info see:  [![Node-RED](https://img.shields.io/badge/-Node%20RED-red)](http
 ## **Energy Flow Card:**
 
 
-<img width="225" alt="Screenshot_20261118_142208_Firefox" src="https://github.com/user-attachments/assets/dd3476fc-1183-4843-b5c1-8e30004dec59" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/c15778c8-b68a-4a59-b5c0-14cef3fd0081" /> 
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/cb8e7f7a-34ed-4f15-84ae-dd2c6fee8f78" />
+
 
 Click on the circles to open links or settings. Animated heating/cooling circles (red/blue).
 
