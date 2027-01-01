@@ -70,7 +70,7 @@ From version 0.1.7 onwards, Schedule-Register-Control is the recommended and def
 Node-red script with UI to control the Marstek venus.
 All without digging deep into marstek app to toggle the options.
 
-<img width="225"  alt="image" src="https://github.com/user-attachments/assets/d6dbce19-609d-4aea-b493-fee2af3b8084" />
+<img width="225"  alt="image" src="https://github.com/user-attachments/assets/ba5b7e35-d3aa-4ed9-83ac-5892118c9a08" />
 <img width="225"  alt="image" src="https://github.com/user-attachments/assets/ba6cc6dd-9757-42a4-ab0d-ceb183892a47" />
 <img width="225"  alt="image" src="https://github.com/user-attachments/assets/aab359a2-e42f-4c95-8b51-f4ef0c7f0010" />
 
