@@ -1,4 +1,4 @@
-## **2.2 Release version**
+## **2.3 Release version**
 
 
 🔧 Features:
@@ -25,6 +25,14 @@
 
 
 ## **Improvements**
+* Removed dashboard1.0
+* Re-aranged Battery UI
+* Added grid Power setting per battery
+* Reduced configuration settings per node
+* Updated cards and menu links on energy flow card 
+
+
+## **2.2 Release version**
 * Added some logging (needs the flogger node)
 * New energy flow card & dynamic fireplace mode
 * Animated circles heating. Sunset data and outside temperature.
