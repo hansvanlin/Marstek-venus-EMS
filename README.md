@@ -18,7 +18,7 @@ It's possible to use it together or integrate it with [![Domoticz](https://img.s
   <tr>
     <td>
       <strong>Tested configuration:</strong><br>
-      2x <strong>Marstek Venus A</strong> (up to fw149)<br>
+      2x <strong>Marstek Venus A</strong> (up to fw151)<br>
       1x <strong>Marstek Venus E V3.0</strong> (fw148 & fw151)
     </td>
     <td>
